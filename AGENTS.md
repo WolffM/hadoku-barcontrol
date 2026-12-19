@@ -1,0 +1,73 @@
+# Bar Control (hadoku-barcontrol)
+
+A World of Warcraft: Forever addon that puts the main action bar on a chosen
+page when something happens (a change of form, combat, mounting, stealth). What
+it does for a player is in [docs/guide/features.md](docs/guide/features.md); how
+the parts fit is in [docs/guide/contributing.md](docs/guide/contributing.md).
+This file is what an agent needs that those do not say.
+
+## Layout
+
+| Path                       | What it is                                                           |
+| -------------------------- | -------------------------------------------------------------------- |
+| `BarControl/`              | The addon, exactly as it sits in the game's `Interface/AddOns`       |
+| `BarControl/BarControl.lua`| The rules, the events that fire them, and the `/bc` chat commands    |
+| `BarControl/Settings.lua`  | The page under Options > AddOns                                      |
+| `tools/install.sh`         | Copies the addon into the game                                       |
+| `tests/`                   | Lua 5.1 tests behind a stand-in for the game's API (`tests/game.lua`)|
+| `docs/curseforge/`         | The CurseForge page, pasted in by hand                               |
+
+## Rules that are easy to break
+
+- **The game runs Lua 5.1.** No `goto`, no integer division, no `table.unpack`.
+  The tests build Lua 5.1.5 for that reason; a newer Lua accepts code the game
+  rejects.
+- **A rule fires on a change, never on an event alone.** `UPDATE_SHAPESHIFT_FORM`,
+  `UPDATE_STEALTH` and `PLAYER_MOUNT_DISPLAY_CHANGED` also fire when nothing
+  changed (cooldowns, usability). Each handler compares against the state it
+  last saw, and `PLAYER_ENTERING_WORLD` sets that state without firing a rule.
+  Without the compare the bar snaps back to a page every few seconds.
+- **Nothing is known about combat until the client says so.** Whether WoW:
+  Forever lets an addon call `ChangeActionBarPage` in combat has not been
+  settled in game. The addon tries, and if the client answers
+  `ADDON_ACTION_BLOCKED` it holds the page until `PLAYER_REGEN_ENABLED` and says
+  so once. Keep both paths; `tests/test_rules.lua` covers each.
+- **Never touch the bar's secure state.** Paging the main bar through its state
+  driver or attributes from addon code taints it, and a tainted bar stops
+  working in combat for the rest of the session.
+- **A new widget call needs a client that has it.** The settings page uses only
+  what other addons already use in this client: `Settings.RegisterCanvasLayoutCategory`,
+  `DropdownButton` with `WowStyle1DropdownTemplate`, `SetupMenu`, `CreateRadio`.
+  The stand-in answers any method name, so a call the client lacks passes the
+  tests and breaks in game. Try a new one in game.
+- **Rules are per character** (`SavedVariablesPerCharacter: BarControlDB`): a
+  warrior's stances and a druid's forms want different pages.
+- **A new file or a changed TOC needs the game restarted**, not `/reload`.
+
+## Tests
+
+```sh
+tests/run_tests.sh
+```
+
+`tests/game.lua` stands in for the game: it loads the files the TOC lists, in
+its order, and lets a test set what the game is doing, send events and type
+`/bc`. A test says in a comment what it expects and why.
+
+## The guide
+
+`docs/guide/` is how this repo explains itself and `docs/guide/wiki.yml` is its
+page on the hadoku wiki. A feature added, renamed or removed changes the guide
+in the same commit.
+
+## Releasing
+
+A tag `v*` runs `.github/workflows/release.yml`: the BigWigs packager builds the
+zip from `BarControl/` (`.pkgmeta`) and attaches it to a GitHub release, also as
+`BarControl.zip` for the README's Download button, and uploads it to CurseForge
+once the TOC names a project. `gh workflow run release.yml` builds a trial zip
+as an artifact and publishes nothing. Before a tag, add its section to
+`CHANGELOG.md`, in words for players: the packager uploads that file as the
+changelog (`manual-changelog`), never the commit log. The CurseForge page is
+`docs/curseforge/`, pasted in by hand: its description outlasts releases (no
+counts, versions or commands), so a release never needs it pasted again.

@@ -1,0 +1,18 @@
+# For the BigWigs packager, which builds the release zip. The addon is the
+# BarControl/ folder; everything beside it is tooling and stays out of the zip.
+package-as: BarControl
+move-folders:
+  BarControl/BarControl: BarControl
+# What players read on CurseForge and the GitHub release, in place of the
+# commit log the packager would write otherwise.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - tools
+  - tests
+  - docs
+  - .github
+  - AGENTS.md
+  - CLAUDE.md
+  - README.md

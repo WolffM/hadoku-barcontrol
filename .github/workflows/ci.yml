@@ -1,0 +1,50 @@
+name: CI
+
+# A smoke alarm for main and a check for pull requests: the addon's Lua syntax
+# under Lua 5.1, the game's Lua, and its rules and settings page behind a
+# stand-in for the game's API. What it cannot check is the game itself: how the
+# settings page looks, and whether the client lets a page change through in
+# combat. Those are tried in game before a release.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A pull request's older run answers a question nobody is asking, so the next
+  # push cancels it. A run on main is never cancelled: the one in flight
+  # finishes, and a burst collapses into one pending run whose commit contains
+  # every commit it superseded (hadoku_site docs/operations/CI_STANDARD.md).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    # The fleet's runners, through vars.CI_RUNNER. A public repo: a pull request
+    # from outside runs GitHub-hosted, so code nobody has reviewed never runs on
+    # the operator's machines. author_association is computed by GitHub and
+    # cannot be spoofed; the job changes runner rather than skipping, so the
+    # check always reports.
+    runs-on: >-
+      ${{ (github.event_name != 'pull_request' ||
+           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+                    github.event.pull_request.author_association))
+          && fromJSON(vars.CI_RUNNER || '"ubuntu-latest"')
+          || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      # tests/run_tests.sh builds Lua 5.1.5 (the game's Lua) here on first use.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/barcontrol/lua-5.1.5
+          key: lua-5.1.5-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Tests
+        run: tests/run_tests.sh

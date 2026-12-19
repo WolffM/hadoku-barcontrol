@@ -1,0 +1,66 @@
+name: Release
+
+# A tag v* builds the addon zip with the BigWigs packager and attaches it to a
+# GitHub release. It also uploads to CurseForge once the TOC names a project
+# (## X-Curse-Project-ID). The token is the vault's CURSEFORGE_API_TOKEN, kept
+# in this repo's Actions secret of that name by hadoku_site's rotate-secret;
+# the packager reads it as CF_API_TOKEN.
+#
+# Run by hand (workflow_dispatch), it is a trial: the zip is built and kept as
+# the run's artifact, and nothing is published.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: release
+    # The fleet's runners. The BigWigs packager needs `zip`, which every claw
+    # carries since hadoku-fleet-manager#264.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the packager reads the version from the tags
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/barcontrol/lua-5.1.5
+          key: lua-5.1.5-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Tests
+        run: tests/run_tests.sh
+
+      - uses: BigWigsMods/packager@v2
+        with:
+          args: ${{ github.event_name == 'workflow_dispatch' && '-d' || '' }}
+        env:
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+
+      # The same zip again as BarControl.zip, so the README's Download button can
+      # link releases/latest/download/BarControl.zip: the packager's own name
+      # carries the version, which a "latest" link cannot know.
+      - name: Attach the zip under a name that does not change
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -- .release/BarControl-*.zip
+          [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one packaged zip, found: $*"; exit 1; }
+          cp "$1" "$RUNNER_TEMP/BarControl.zip"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/BarControl.zip" --clobber
+
+      - name: Keep the trial zip
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: BarControl
+          path: .release/*.zip
+          include-hidden-files: true # .release is a hidden folder
+          if-no-files-found: error

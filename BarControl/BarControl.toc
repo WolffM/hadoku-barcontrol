@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Bar Control
+## Notes: Rules for which action bar page you are on: switch to a page when you shapeshift, enter or leave combat, mount, or stealth. /bc
+## Author: WolffM
+## Version: @project-version@
+## Category: Action Bars
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+## SavedVariablesPerCharacter: BarControlDB
+
+BarControl.lua
+Settings.lua
