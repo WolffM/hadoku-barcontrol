@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="back" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#3b3350"/>
+      <stop offset="0.6" stop-color="#211c30"/>
+      <stop offset="1" stop-color="#100d18"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0b3"/>
+      <stop offset="0.35" stop-color="#f2c24e"/>
+      <stop offset="0.75" stop-color="#c98a1c"/>
+      <stop offset="1" stop-color="#8a5510"/>
+    </linearGradient>
+    <linearGradient id="slot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3346"/>
+      <stop offset="1" stop-color="#141a26"/>
+    </linearGradient>
+    <linearGradient id="lit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd4ff"/>
+      <stop offset="1" stop-color="#2a7fb0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#back)"/>
+
+  <!-- the page above: fainter, on its way out -->
+  <g opacity="0.35">
+    <rect x="72" y="92" width="368" height="84" rx="14" fill="none" stroke="url(#gold)" stroke-width="6"/>
+    <rect x="88" y="106" width="56" height="56" rx="8" fill="url(#slot)"/>
+    <rect x="160" y="106" width="56" height="56" rx="8" fill="url(#slot)"/>
+    <rect x="232" y="106" width="56" height="56" rx="8" fill="url(#slot)"/>
+    <rect x="304" y="106" width="56" height="56" rx="8" fill="url(#slot)"/>
+    <rect x="376" y="106" width="48" height="56" rx="8" fill="url(#slot)"/>
+  </g>
+
+  <!-- the bar: four buttons and the page number -->
+  <rect x="40" y="206" width="432" height="132" rx="20" fill="#0c0f17" stroke="url(#gold)" stroke-width="10"/>
+  <rect x="62" y="228" width="88" height="88" rx="12" fill="url(#lit)" stroke="#bff3ff" stroke-width="4"/>
+  <rect x="164" y="228" width="88" height="88" rx="12" fill="url(#slot)" stroke="#55627a" stroke-width="4"/>
+  <rect x="266" y="228" width="88" height="88" rx="12" fill="url(#slot)" stroke="#55627a" stroke-width="4"/>
+
+  <!-- the page number, 1, between its two arrows -->
+  <path d="M 412 232 L 436 262 L 388 262 Z" fill="url(#gold)"/>
+  <path d="M 412 312 L 436 282 L 388 282 Z" fill="url(#gold)" opacity="0.45"/>
+
+  <!-- a paw on the lit button: the form that asked for this page -->
+  <g fill="#0c2a3c">
+    <ellipse cx="106" cy="284" rx="20" ry="16"/>
+    <circle cx="84" cy="258" r="8"/>
+    <circle cx="99" cy="248" r="8"/>
+    <circle cx="115" cy="248" r="8"/>
+    <circle cx="129" cy="258" r="8"/>
+  </g>
+
+  <!-- the turn back to this page -->
+  <path d="M 120 400 C 200 452 320 452 396 396" fill="none" stroke="url(#gold)" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 96 372 L 150 384 L 112 424 Z" fill="url(#gold)"/>
+</svg>

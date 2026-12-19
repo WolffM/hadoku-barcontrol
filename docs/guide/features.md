@@ -1,0 +1,95 @@
+# Features
+
+Bar Control changes the page of your main action bar when something happens.
+Everything here is set per character, so a druid and a warrior keep their own
+rules.
+
+## Rules
+
+A rule pairs something that happens with a page, 1 to 6. When it happens, the
+main action bar switches to that page. A rule set to nothing does nothing.
+
+| Rule         | Fires when                       |
+| ------------ | -------------------------------- |
+| `shapeshift` | you change form or stance at all |
+| `combat`     | you enter combat                 |
+| `nocombat`   | you leave combat                 |
+| `mount`      | you mount                        |
+| `dismount`   | you dismount                     |
+| `stealth`    | you enter stealth                |
+| `unstealth`  | you leave stealth                |
+
+A new character starts with one rule: `shapeshift` goes to page 1. The others
+are off.
+
+To set one, type `/bc`, find its row under **When this happens** and choose a
+page from its dropdown. Choose **Do nothing** to turn it off.
+
+A rule fires only when the thing changes. Shifting from bear form to cat form
+fires `shapeshift`; standing in cat form does not, however long you stand there.
+If the bar is already on the rule's page, nothing happens.
+
+What it does not do: it changes the page of the main action bar only, never the
+other bars, and it never moves, hides or resizes a bar. It does not change what
+is on a page. It has no rule for a target, a talent or a zone.
+
+### In combat
+
+Some game clients refuse an addon's change of page during combat. If this one
+does, Bar Control says so once in chat, and from then on a rule that fires in
+the middle of a fight is held and applied when the fight ends. The `combat` rule
+is not affected: it fires as the fight starts, before the game locks anything.
+
+## A page for one form
+
+One form can have a page of its own. Entering that form goes to its page,
+whatever the `shapeshift` rule says. Every other form still follows
+`shapeshift`.
+
+Type `/bc` and look under **One form in particular**. There is a row for each
+form your character has, by name, and one for **no form**, which is what you
+enter when you shift out. Choose a page, or **Same as any form change** to go
+back to following `shapeshift`.
+
+For example: `shapeshift` on page 1 and cat form on page 2 sends cat form to
+page 2 and every other form, and shifting out, to page 1.
+
+The list is read from your character each time the page is opened, so a form
+you learn appears the next time. It does not cover a form the game does not
+list on the stance bar.
+
+## Settings page
+
+The settings page is under **Options > AddOns > Bar Control**. Typing `/bc`
+opens it directly.
+
+It has two parts. **When this happens** has a row for each rule above.
+**One form in particular** has a row for each form. Every row is a dropdown, and
+a choice takes effect at once: there is nothing to save or apply.
+
+It does not show which page the bar is on now; `/bc list` does.
+
+## Chat commands
+
+Everything on the settings page can be done from chat.
+
+| Command                       | What it does                                              |
+| ----------------------------- | --------------------------------------------------------- |
+| `/bc`                         | Opens the settings page                                   |
+| `/bc list`                    | Lists every rule and form, and the page the bar is on now |
+| `/bc <rule> <1-6>`            | Sets a rule, such as `/bc mount 6`                        |
+| `/bc <rule> off`              | Turns a rule off, such as `/bc shapeshift off`            |
+| `/bc form <number> <1-6>`     | Gives a form its own page, such as `/bc form 2 4`         |
+| `/bc form <number> off`       | Sends that form back to the `shapeshift` rule             |
+| `/bc reset`                   | Back to the one starting rule                             |
+
+`/barcontrol` works wherever `/bc` does. A form's number is the one `/bc list`
+shows beside it; 0 is no form.
+
+A command that does not make sense (a page past 6, a form the character does
+not have, a rule that does not exist) changes nothing and says what it expected.
+
+## Trivia
+
+Leaving combat can have two pages waiting: the `nocombat` rule's, and one held
+back because the game refused it mid-fight. The `nocombat` rule wins.

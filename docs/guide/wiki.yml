@@ -1,0 +1,22 @@
+title: Bar Control
+summary: >-
+  A World of Warcraft: Forever addon that decides which page your main action
+  bar is on. You give it rules, such as going back to page 1 whenever you change
+  form, and it follows them.
+features:
+  - name: Rules
+    summary: 'Switch to a page of your choice on any change of form or stance, on entering or leaving combat, on mounting or dismounting, and on entering or leaving stealth.'
+    anchor: rules
+  - name: A page for one form
+    summary: 'Give a single form its own page, such as page 2 for cat form. It wins over the rule for any form.'
+    anchor: a-page-for-one-form
+  - name: Settings page
+    summary: 'One dropdown per rule and per form, under Options > AddOns or by typing /bc. Rules are kept per character.'
+    anchor: settings-page
+  - name: Chat commands
+    summary: 'Every rule can also be listed, set and cleared from chat.'
+    anchor: chat-commands
+trivia:
+  - 'The addon does not know whether the game lets it change the page in combat. It tries, and listens for the game refusing (`719e2a3`).'
+  - 'The game sends "your form changed" every few seconds while nothing has changed, so every rule compares against what it last saw (`719e2a3`).'
+  - 'The tests build Lua 5.1.5 from source against a pinned checksum, because that is the Lua the game runs (`719e2a3`).'
