@@ -5,6 +5,7 @@ name: Release
 # (## X-Curse-Project-ID). The token is the vault's CURSEFORGE_API_TOKEN, kept
 # in this repo's Actions secret of that name by hadoku_site's rotate-secret;
 # the packager reads it as CF_API_TOKEN.
+# optional-secret: CURSEFORGE_API_TOKEN the CurseForge project is not created yet, so the TOC names none and the packager skips that upload; drop this line when it does
 #
 # Run by hand (workflow_dispatch), it is a trial: the zip is built and kept as
 # the run's artifact, and nothing is published.
