@@ -22,9 +22,12 @@ jobs:
     name: release
     # The fleet's runners. The BigWigs packager needs `zip`, which every claw
     # carries since hadoku-fleet-manager#264.
-    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER) }}
     timeout-minutes: 10
     steps:
+      - name: Mark the start, so the reported duration is real
+        run: echo "JOB_STARTED_AT=$(date -u +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # the packager reads the version from the tags
@@ -65,3 +68,15 @@ jobs:
           path: .release/*.zip
           include-hidden-files: true # .release is a hidden folder
           if-no-files-found: error
+
+      # A red run says so itself in the fleet's execution log. `always()` so a
+      # recovery reports too. Without a key, or on a GitHub-hosted runner, the
+      # action only warns: it never fails the job it reports on.
+      - name: Report the outcome so a silent failure can't hide
+        if: always()
+        uses: WolffM/hadoku-actions/report-job@v1
+        with:
+          job-name: 'barcontrol:release'
+          service-key: ${{ secrets.KEY_SERVICE_BARCONTROL }}
+          started-at: ${{ env.JOB_STARTED_AT }}
+          timeout-minutes: 10
