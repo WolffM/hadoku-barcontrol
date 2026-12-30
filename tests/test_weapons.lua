@@ -9,9 +9,11 @@ local sword = game.item(19019, "Thunderfury")
 local shield = game.item(12602, "Draconian Deflector")
 state.twoHanded[reaper] = true
 
+-- A change of form, and the half second the swap waits for it to settle.
 local function shift(form)
     state.form = form
     fire("UPDATE_SHAPESHIFT_FORM")
+    game.runTimers()
 end
 
 -- What is on, and all the bags hold (in the first bag), nothing else.
@@ -56,6 +58,22 @@ check("the page rule still fires", state.page == 1)
 shift(2)
 check("sword and shield go back on", state.equipped[16] == sword and state.equipped[17] == shield)
 check("the two-hander goes to the bags", bagsHold(reaper))
+
+-- Bear to cat passes through no form for a moment: no swap for that moment,
+-- only for the form held once it settles. Here no form has the two-hander and
+-- cat (3) nothing, so nothing moves.
+gear(reaper, nil)
+slash("weapons 0")
+gear(sword, shield, reaper)
+state.form = 0
+fire("UPDATE_SHAPESHIFT_FORM")
+state.form = 3
+fire("UPDATE_SHAPESHIFT_FORM")
+check("nothing swaps before the form settles", state.equipped[16] == sword)
+game.runTimers()
+check("the passing no form swaps nothing", state.equipped[16] == sword
+    and state.equipped[17] == shield and #state.timers == 0)
+slash("weapons 0 off")
 
 -- A form with nothing saved leaves the weapons; so does the event with no change.
 shift(3)

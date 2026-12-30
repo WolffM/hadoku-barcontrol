@@ -84,6 +84,11 @@ ns.FormName = formName
 local WEAPON_SLOTS = { INVSLOT_MAINHAND or 16, INVSLOT_OFFHAND or 17 }
 ns.WEAPON_SLOTS = WEAPON_SLOTS
 local RETRY_SECONDS = 0.5
+-- A druid going from bear to cat leaves bear first: the game reports no form
+-- for a moment. Swapping then put the no-form weapons on mid-shift and left the
+-- druid in caster form, so the swap waits for the form to settle, and is for
+-- the form held by then.
+local SETTLE_SECONDS = 0.5
 local RETRIES = 10
 
 local function itemID(link)
@@ -232,10 +237,17 @@ local function equipWeapons(turn, tries)
     end
 end
 
-local function swapWeapons()
+local function swapWeapons(settle)
     swapTurn = swapTurn + 1
     weaponsHeld = nil
-    equipWeapons(swapTurn, 0)
+    local turn = swapTurn
+    if settle then
+        C_Timer.After(SETTLE_SECONDS, function()
+            equipWeapons(turn, 0)
+        end)
+    else
+        equipWeapons(turn, 0)
+    end
 end
 
 local handlers = {}
@@ -267,7 +279,7 @@ function handlers.UPDATE_SHAPESHIFT_FORM()
     end
     last.form = form
     setPage(db.forms[form] or db.rules.shapeshift)
-    swapWeapons()
+    swapWeapons(true)
 end
 
 function handlers.PLAYER_MOUNT_DISPLAY_CHANGED()

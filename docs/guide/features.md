@@ -71,7 +71,7 @@ on that form's row under **One form in particular** (or type
 `/bc weapons <number> off`) leaves that form's weapons alone again. A form with
 nothing saved never touches your weapons.
 
-When you enter the form, Bar Control takes each saved weapon from your bags, or
+Half a second after you enter the form, Bar Control takes each saved weapon from your bags, or
 from your other hand if it is there, and puts it on, main hand first. A
 two-hander puts the off-hand item in your bags, as it does when you equip one
 yourself, so keep a bag slot free. If you have two of the same weapon, the one
@@ -85,6 +85,10 @@ you saved (with its enchant) goes on.
 - If you are holding an item on the cursor, or the game is still finishing a
   swap, it waits half a second and tries again, for up to five seconds.
 - Shifting again before it is done is fine: the newest form wins.
+- It waits that half second because a druid going from bear to cat leaves bear
+  first, and the game reports no form for a moment. Swapping then would put the
+  no-form weapons on in the middle of the shift. Waiting, it swaps only for the
+  form you are in once the shift is over.
 
 ### In combat
 
