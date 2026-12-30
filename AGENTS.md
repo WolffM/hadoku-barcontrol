@@ -106,6 +106,12 @@ This file is what an agent needs that those do not say.
   typed; seen working on 2026-12-29 (15 macros made). No form's lines are `[]`, any
   time, or `[noform:…]` for the forms the spell can be cast in: the user, the same
   day, "it should work even if not coming from a form".
+- **The weapon draw sound is muted outright, not around a swap** (`DRAW_SOUNDS`,
+  `ns.ApplyDrawSound`, `db.drawSound` to have it back). The swaps run in macros and
+  form keys, where no code of Bar Control's runs. The files are the `Material` table's
+  unsheathe kits through `SoundKitEntry` (build 71619). Unseen in the game: that
+  `MuteSoundFile` exists in this client (its API docs list no sound functions) and
+  that the sound the user heard is among these.
 - **The form keys are bound again only on a change** (`SetKeys`, a signature of
   forms, keys and macro text). `UPDATE_SHAPESHIFT_FORMS` fires on changing form; binding
   then, while F3 was held, sent its key-up to the new binding and cast Cat Form twice:

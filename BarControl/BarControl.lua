@@ -53,6 +53,32 @@ local function say(message)
     print(PREFIX .. message)
 end
 
+-- The sound of drawing a weapon, by its material (the game's Material table's
+-- UnsheatheSoundID, as SoundKitEntry files): metal, wood, liquid and plate,
+-- cloth. A swap draws the weapon put on; the swaps run inside macros and form
+-- keys, where nothing of Bar Control's runs, so the sound is muted outright
+-- unless asked for (db.drawSound): the user, 2026-12-29, "the sword being drawn
+-- sound" is annoying.
+local DRAW_SOUNDS = { 567473, 567506, 567430, 569839 }
+
+function ns.ApplyDrawSound()
+    if not MuteSoundFile then
+        return
+    end
+    for _, file in ipairs(DRAW_SOUNDS) do
+        if db.drawSound then
+            UnmuteSoundFile(file)
+        else
+            MuteSoundFile(file)
+        end
+    end
+end
+
+function ns.SetDrawSound(on)
+    db.drawSound = on or nil
+    ns.ApplyDrawSound()
+end
+
 -- The last steps of changing form and swapping weapons, kept in the saved file
 -- (BarControlDB.trace) to see why a swap did not happen in game. Drop it once
 -- swaps are seen working.
@@ -852,6 +878,7 @@ function handlers.ADDON_LOADED(name)
     db.weapons = db.weapons or {}
     db.macros = db.macros or {}
     ns.db = db
+    ns.ApplyDrawSound()
     ns.RegisterSettings()
 end
 
@@ -1030,7 +1057,8 @@ local function listRules()
             weapons and (", puts on " .. weapons) or ""))
     end
     print("  /bc (settings page)   /bc <rule> <1-" .. MAX_PAGE .. "|off>   /bc form <number> <1-"
-        .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc macros   /bc makemacros   /bc reset")
+        .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc macros   /bc makemacros"
+        .. "   /bc drawsound <on|off>   /bc reset")
 end
 
 SLASH_BARCONTROL1 = "/bc"
@@ -1082,6 +1110,13 @@ SlashCmdList.BARCONTROL = function(input)
         say(what .. ": " .. (saved and ("puts on " .. weaponsText(saved)) or "no weapons on to save"))
     elseif words[1] == "makemacros" then
         ns.MakeMacros()
+    elseif words[1] == "drawsound" and (words[2] == "on" or words[2] == "off") then
+        ns.SetDrawSound(words[2] == "on")
+        if not MuteSoundFile then
+            say("this client cannot mute a sound: the weapon draw sound plays.")
+        else
+            say("the weapon draw sound is " .. (words[2] == "on" and "on" or "muted") .. ".")
+        end
     elseif words[1] == "macros" then
         say("macros, and the form each is for (/bc macro <name> <form number|damage|healing|auto|off>)")
         for _, key in ipairs(SPELL_SET_ORDER) do

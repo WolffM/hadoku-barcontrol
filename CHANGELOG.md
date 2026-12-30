@@ -31,6 +31,9 @@ What changed for players, newest first. The full guide is at
   keys were bound anew on every change of form.
 - Macros of human-form spells swap from caster form too, if a form's weapon is
   still on, and never in a form the spell can be cast in.
+- The sound of drawing a weapon is muted, so swaps are quiet; it is muted when you
+  draw your weapons yourself too. Untick **Mute the weapon draw sound** in the
+  settings, or type `/bc drawsound on`, to have it back.
 - A macro's `#showtooltip` names its spell, so its button shows the spell, not the
   weapon it puts on; so do the macros `/bc makemacros` makes.
 - The rows under **One form in particular** now show each form's page and

@@ -118,6 +118,7 @@ end
 -- Forms come and go with talents and level, and the rules can change from
 -- chat, so every row is set up again each time the page is shown.
 local function refresh()
+    panel.mute:SetChecked(not ns.db.drawSound)
     for _, row in ipairs(panel.rows) do
         row.dropdown:SetupMenu(row.build)
     end
@@ -147,6 +148,14 @@ function ns.RegisterSettings()
     local intro = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     intro:SetPoint("TOPLEFT", LABEL_X, -46)
     intro:SetText("Choose the action bar page to switch to when each thing happens. Saved per character.")
+
+    local mute = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    mute:SetPoint("TOPLEFT", 400, -72)
+    mute.Text:SetText("Mute the weapon draw sound")
+    mute:SetScript("OnClick", function(self)
+        ns.SetDrawSound(not self:GetChecked())
+    end)
+    panel.mute = mute
 
     local y = 78
     heading("When this happens", y)

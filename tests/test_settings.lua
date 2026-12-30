@@ -32,6 +32,22 @@ state.page, state.form = 2, 1
 fire("UPDATE_SHAPESHIFT_FORM")
 check("and the rule then applies", state.page == 3)
 
+-- The weapon draw sound is muted from the start; the box, or /bc drawsound,
+-- brings it back.
+check("the draw sound is muted at login", state.muted[567473] and state.muted[569839])
+local mute = game.checkboxes()[1]
+check("and the box says so", mute and mute.checked == true and mute.Text.text == "Mute the weapon draw sound")
+mute.checked = false
+mute.scripts.OnClick(mute)
+check("unticked, it plays again, and is kept", not state.muted[567473] and BarControlDB.drawSound == true)
+slash("drawsound off")
+check("/bc drawsound off mutes it", state.muted[567473] and BarControlDB.drawSound == nil)
+panel.scripts.OnShow(panel)
+check("and the box shows it", mute.checked == true)
+slash("drawsound on")
+check("/bc drawsound on plays it", not state.muted[567430] and BarControlDB.drawSound == true)
+slash("drawsound off")
+
 -- Each form's row shows its weapons, with buttons to save and clear them.
 local function formRows()
     local rows = {}

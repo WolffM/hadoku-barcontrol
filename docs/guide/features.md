@@ -106,6 +106,13 @@ instead (below). If the game refuses the swap during a fight, Bar Control says
 so once in chat, puts back what it picked up, and puts on the form's weapons when
 the fight ends.
 
+### The draw sound
+
+Every swap plays the sound of drawing the weapon put on. Bar Control mutes that
+sound from the start, so swaps are quiet; you then hear no draw when you take
+your weapons out in a fight either. Untick **Mute the weapon draw sound** on the
+settings page, or type `/bc drawsound on`, to have it back.
+
 ## Form keys and macros
 
 Once any form has weapons, Bar Control makes them go on in combat too.
@@ -208,6 +215,7 @@ Everything on the settings page can be done from chat.
 | `/bc macro <name> damage`     | A macro gets the damage spells' weapons (or `healing`)    |
 | `/bc weapons damage`          | Saves the weapons you have on for damage spells (or `healing`; `off` clears) |
 | `/bc makemacros`              | Makes macros for the human-form spells without one, and puts them on your bars |
+| `/bc drawsound <on\|off>`     | Plays the weapon draw sound again, or mutes it            |
 | `/bc reset`                   | Back to the one starting rule                             |
 
 `/barcontrol` works wherever `/bc` does. A form's number is the one `/bc list`

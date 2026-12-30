@@ -197,6 +197,11 @@ return function(root)
     end
     -- state.overrideHides: a key Bar Control overrides reads as unbound, in
     -- case the client answers so.
+    -- state.muted[file] = true while muted.
+    state.muted = {}
+    function MuteSoundFile(file) state.muted[file] = true end
+    function UnmuteSoundFile(file) state.muted[file] = nil end
+
     function GetBindingKey(command)
         local keys = {}
         for _, key in ipairs(state.bindings[command] or {}) do
@@ -253,6 +258,11 @@ return function(root)
         function w:SetText(text) self.text = text end
         function w:SetShown(shown) self.shown = shown end
         function w:CreateFontString() return widget("FontString") end
+        if template == "UICheckButtonTemplate" then
+            w.Text = widget("FontString")
+            function w:SetChecked(checked) self.checked = checked and true or false end
+            function w:GetChecked() return self.checked end
+        end
         return setmetatable(w, { __index = function() return function() end end })
     end
 
@@ -311,6 +321,14 @@ return function(root)
         local found = {}
         for _, frame in ipairs(frames) do
             if frame.kind == "DropdownButton" then found[#found + 1] = frame end
+        end
+        return found
+    end
+
+    function game.checkboxes()
+        local found = {}
+        for _, frame in ipairs(frames) do
+            if frame.template == "UICheckButtonTemplate" then found[#found + 1] = frame end
         end
         return found
     end
