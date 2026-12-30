@@ -9,7 +9,7 @@ What changed for players, newest first. The full guide is at
   that form's row in `/bc` (or type `/bc weapons <number>`), and entering the
   form puts them on from your bags. A warrior can keep a two-hander for Battle
   Stance and a sword and shield for Defensive Stance.
-- A form's weapons go on half a second after the change of form, so a druid
+- A form's weapons go on a tenth of a second after the change of form, so a druid
   going from bear to cat is no longer knocked into caster form on the way.
 - The rows under **One form in particular** now show each form's page and
   weapons side by side.

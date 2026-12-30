@@ -43,7 +43,7 @@ This file is what an agent needs that those do not say.
 - **A form's weapons are swapped as the game's Equipment Manager swaps, unseen in
   game.** `C_Container.PickupContainerItem` then `PickupInventoryItem` on slot 16 or
   17, as `EquipmentManager.lua` does; main hand first, and the off hand waits when
-  it does. The swap waits 0.5 s after `UPDATE_SHAPESHIFT_FORM` and is for the form
+  it does. The swap waits 0.1 s (the user's choice; it was 0.5) after `UPDATE_SHAPESHIFT_FORM` and is for the form
   held then (`SETTLE_SECONDS`): on 2026-12-29 the user's druid, going bear to cat,
   ended in caster form, likely from a swap fired on the moment of no form between
   the two. Not confirmed: the weapons saved were not yet on disk. Never `ClearCursor` before a swap: an item the player holds is theirs,

@@ -47,7 +47,7 @@ what it last saw (the form, mounted or not, stealthed or not) and acts only on a
 difference. `PLAYER_ENTERING_WORLD` records the starting state without firing a
 rule, so logging in does not move the bar.
 
-A change of form also calls `swapWeapons`, half a second later
+A change of form also calls `swapWeapons`, a tenth of a second later
 (`SETTLE_SECONDS`), for the form held by then. It does what the game's own
 Equipment Manager does (`EquipmentManager.lua`): `C_Container.PickupContainerItem`
 on the bag slot, then `PickupInventoryItem` on the weapon slot, which swaps the

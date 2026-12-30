@@ -88,7 +88,7 @@ local RETRY_SECONDS = 0.5
 -- for a moment. Swapping then put the no-form weapons on mid-shift and left the
 -- druid in caster form, so the swap waits for the form to settle, and is for
 -- the form held by then.
-local SETTLE_SECONDS = 0.5
+local SETTLE_SECONDS = 0.1  -- the user's choice, 2026-12-29
 local RETRIES = 10
 
 local function itemID(link)
