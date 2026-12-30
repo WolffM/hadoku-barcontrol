@@ -89,6 +89,8 @@ you saved (with its enchant) goes on.
 - While you are casting (mounting from cat form, say), or holding an item on
   the cursor, it waits, and swaps once you are done.
 - Shifting again before it is done is fine: the newest form wins.
+- Dying drops your form, but nothing is swapped while you are dead or a ghost:
+  the form's weapons go on once you are alive again.
 - It waits that tenth of a second because a druid going from bear to cat leaves bear
   first, and the game reports no form for a moment. Swapping then would put the
   no-form weapons on in the middle of the shift. Waiting, it swaps only for the

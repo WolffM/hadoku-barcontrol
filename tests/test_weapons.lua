@@ -198,6 +198,22 @@ gear(reaper, nil, plain, enchanted)
 shift(0)
 check("the enchanted copy goes on", state.equipped[16] == enchanted and bagsHold(plain))
 
+-- Dead (dying drops the form): nothing is tried, then the swap once alive.
+shift(1)
+gear(reaper, nil, sword, shield)
+state.dead = true
+shift(2)
+check("nothing is tried while dead", state.equipped[16] == reaper and #state.timers == 0)
+fire("PLAYER_ALIVE")
+check("released as a ghost, still nothing", state.equipped[16] == reaper)
+state.dead = false
+fire("PLAYER_UNGHOST")
+game.settle()
+check("alive again, the form's weapons go on",
+    state.equipped[16] == sword and state.equipped[17] == shield)
+fire("PLAYER_ALIVE")
+check("an alive event with nothing held swaps nothing", #state.timers == 0)
+
 -- A client that refuses swaps in combat: put back, said once, done after combat.
 gear(reaper, nil, sword, shield)
 shift(1)

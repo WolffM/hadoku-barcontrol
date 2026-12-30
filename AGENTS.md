@@ -59,7 +59,14 @@ This file is what an agent needs that those do not say.
   hand, `ADDON_ACTION_BLOCKED` out of combat) and say "You can't do that right now"
   to both hands in one instant, where the addon had counted each try as done. A
   block out of combat is only retried; only in combat does it hold swaps till
-  combat ends. Only main and off
+  combat ends. Nothing is tried while dead (`UnitIsDeadOrGhost`): each retry drew
+  "You can't do that when you're dead" on 2026-12-29; `PLAYER_ALIVE` and
+  `PLAYER_UNGHOST` start the swap again. In combat an addon's own pickup is
+  refused even for weapons: ItemRack 4.60 on Forever says so
+  (`ItemRackEquip.lua`, "Ordinary Lua transactions cannot perform protected
+  pickups during combat, even for weapons") and swaps weapons in combat only from
+  a secure key the player presses. The player can swap in combat; event-driven
+  code cannot. Only main and off
   hand are saved, never ranged (a bow kept with a form would undo an upgrade; the
   agent's choice, 2026-12-29). Whether this client lets an addon swap weapons in
   combat is unknown: it tries, and on `ADDON_ACTION_BLOCKED` holds the swap until

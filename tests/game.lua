@@ -121,6 +121,7 @@ return function(root)
     function GetTime() return state.time or 0 end
     function UnitCastingInfo() if state.casting then return "Summon Mount" end end
     function UnitChannelInfo() end
+    function UnitIsDeadOrGhost() return state.dead == true end
     C_Timer = { After = function(_, fn) state.timers[#state.timers + 1] = fn end }
     function game.runTimers()
         local due = state.timers

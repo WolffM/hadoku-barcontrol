@@ -14,6 +14,8 @@ What changed for players, newest first. The full guide is at
 - A form's weapons are checked after each swap and tried again until they are
   on, one hand at a time, and wait while you cast: mounting from cat form now
   puts your caster weapons on once you are mounted.
+- Dying no longer sets off a rapid run of weapon swaps: nothing is tried while
+  you are dead, and the form's weapons go on once you are alive.
 - The rows under **One form in particular** now show each form's page and
   weapons side by side.
 

@@ -43,6 +43,7 @@ local equipBlocked       -- this client refuses weapon swaps in combat
 local warnedEquip
 local swapTurn = 0       -- bumped by each change of form; a retry of an older one stops
 local missingSaid        -- the turn whose missing weapons were said
+local heldDead           -- swap the weapons once alive again
 
 local function say(message)
     print(PREFIX .. message)
@@ -241,6 +242,13 @@ local function equipWeapons(turn, tries)
         trace(("swap: form %d has no weapons"):format(form))
         return
     end
+    -- Dying drops a form, and the game refuses every swap of the dead: on
+    -- 2026-12-29 each retry drew "You can't do that when you're dead".
+    if UnitIsDeadOrGhost("player") then
+        trace("swap: held while dead")
+        heldDead = true
+        return
+    end
     if equipBlocked and InCombatLockdown() then
         trace("swap: held for combat")
         weaponsHeld = true
@@ -289,6 +297,7 @@ end
 local function swapWeapons(settle)
     swapTurn = swapTurn + 1
     weaponsHeld = nil
+    heldDead = nil
     local turn = swapTurn
     if settle then
         C_Timer.After(SETTLE_SECONDS, function()
@@ -348,6 +357,15 @@ function handlers.UPDATE_SHAPESHIFT_FORM()
         end)
     end
 end
+
+-- PLAYER_ALIVE also fires on releasing to a ghost, hence the check.
+local function revived()
+    if heldDead and not UnitIsDeadOrGhost("player") then
+        swapWeapons()
+    end
+end
+handlers.PLAYER_ALIVE = revived
+handlers.PLAYER_UNGHOST = revived
 
 function handlers.PLAYER_EQUIPMENT_CHANGED(slot)
     if GetTime() < traceUntil and (slot == WEAPON_SLOTS[1] or slot == WEAPON_SLOTS[2]) then
