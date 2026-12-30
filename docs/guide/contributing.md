@@ -24,6 +24,7 @@ lists them.
 | Path                        | What it is                                                                                  |
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `BarControl/BarControl.toc` | What the game reads first: the addon's name, its files in order, what it saves               |
+| `BarControl/Spells.lua`     | Written by `tools/build_spells.py`: the druid spells that take the druid out of a form, and the forms' bits |
 | `BarControl/BarControl.lua` | The rules, the game events that fire them, the change of page itself, a form's weapon swap, and the `/bc` commands |
 | `BarControl/Settings.lua`   | The page under Options > AddOns: a dropdown per rule, and per form a dropdown and its weapons |
 | `tests/game.lua`            | A stand-in for the game's API, and a loader that runs the addon's files as the game does    |
@@ -32,6 +33,7 @@ lists them.
 | `tests/test_macros.lua`     | The lines each macro gets, from the user's druid's own macros, and the form keys' buttons    |
 | `tests/test_weapons.lua`    | What a form's weapons swap takes from where, when it waits, and what it refuses              |
 | `tools/install.sh`          | Copies the addon into the game                                                              |
+| `tools/build_spells.py`    | Writes `BarControl/Spells.lua` from Forever's spell tables on wago.tools                   |
 | `docs/curseforge/`          | The CurseForge page's text and logo, pasted in by hand                                      |
 
 The rules live in `BarControlDB`, saved per character: `rules` maps a rule's
@@ -62,7 +64,11 @@ In combat the game refuses that pickup from addon code, even for weapons; only a
 key press may swap. So `FixMacros` puts `/equipslot` lines in every macro that
 is for a form, before the line casting it (`MacroBody`), at each login, `/reload`
 and change. A macro is for the form chosen in `macros`, else the form one of its
-`/cast` clauses names (`MacroForm`). `SetKeys` points the stance bar's keys
+`/cast` clauses names, else no form if a clause is a spell in `ns.CASTER_SPELLS`
+(`MacroForm`). That table is the game's: druid spells flagged "not while
+shapeshifted" (`SpellMisc` `Attributes_0` 0x10000), each with the forms its
+`SpellShapeshift` mask still allows. `python3 -I tools/build_spells.py` writes it
+from the newest Forever build on wago.tools. `SetKeys` points the stance bar's keys
 (`SHAPESHIFTBUTTON<n>`) at `SecureActionButtonTemplate` buttons of type `macro`,
 with `SetOverrideBindingClick`.
 Neither may change in combat; both wait for `PLAYER_REGEN_ENABLED`. Only lines

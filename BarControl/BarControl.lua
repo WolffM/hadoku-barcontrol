@@ -328,7 +328,7 @@ end
 
 local MACRO_CHARS = 255
 -- Only lines of this shape are Bar Control's, rewritten or removed.
-local MANAGED = "^/equipslot %[n?o?form[:%d]*%] 1[67] "
+local MANAGED = "^/equipslot %[n?o?form[:%d/]*%] 1[67] "
 local macrosHeld, keysHeld
 
 -- "[noform:3]" enters form 3; "[form]" leaves any form, for no form.
@@ -346,8 +346,8 @@ local function equipLines(cond, set)
     return lines
 end
 
--- The form spells a /cast or /use line names, each clause without its
--- conditions or "!".
+-- The spells a /cast or /use line names, each clause without its conditions
+-- or "!".
 local function castNames(line)
     local args = line:match("^/cast%s+(.*)") or line:match("^/use%s+(.*)")
     local names = {}
@@ -355,7 +355,7 @@ local function castNames(line)
         for clause in (args .. ";"):gmatch("([^;]*);") do
             clause = clause:gsub("%b[]", ""):gsub("^%s*!?", ""):gsub("%s+$", "")
             if clause ~= "" then
-                names[#names + 1] = clause:lower()
+                names[#names + 1] = clause
             end
         end
     end
@@ -381,15 +381,58 @@ local function splitLines(body)
     return lines
 end
 
--- The form a macro casts, and the line casting it, or nil.
+-- The forms (ShapeshiftMask bits) a druid spell can still be cast in, if it
+-- takes the druid out of the rest, as the game's tables say (Spells.lua).
+local function casterMask(name)
+    local info = C_Spell.GetSpellInfo(name)
+    return info and ns.CASTER_SPELLS[info.spellID]
+end
+
+-- The form a macro casts and the line casting it; else 0 for a spell that
+-- takes the druid out of forms (Entangling Roots), its line and the forms it
+-- can still be cast in; else nil.
 local function castForm(lines, byName)
     for at, line in ipairs(lines) do
         for _, name in ipairs(castNames(line)) do
-            if byName[name] then
-                return byName[name], at
+            if byName[name:lower()] then
+                return byName[name:lower()], at
             end
         end
     end
+    for at, line in ipairs(lines) do
+        for _, name in ipairs(castNames(line)) do
+            local mask = casterMask(name)
+            if mask then
+                return 0, at, mask
+            end
+        end
+    end
+end
+
+local function hasBit(mask, bit)
+    return math.floor(mask / bit) % 2 == 1
+end
+
+-- When no form's weapons go on: in the forms the spell takes the druid out of
+-- ("[form:1/3]"), or any form ("[form]"); nil if it leaves none of them.
+local function leaveCondition(mask)
+    if not mask or mask == 0 then
+        return "[form]"
+    end
+    local left, all = {}, true
+    for index = 1, GetNumShapeshiftForms() do
+        local _, _, _, spellID = GetShapeshiftFormInfo(index)
+        local bit = ns.FORM_BITS[spellID]
+        if bit and hasBit(mask, bit) then
+            all = false
+        else
+            left[#left + 1] = index
+        end
+    end
+    if all then
+        return "[form]"
+    end
+    return #left > 0 and ("[form:" .. table.concat(left, "/") .. "]") or nil
 end
 
 -- The form a macro is for, and whether that was found ("found") or set.
@@ -410,10 +453,19 @@ function ns.MacroBody(body, form)
             kept[#kept + 1] = line
         end
     end
-    local add = form and equipLines(condition(form), db.weapons[form]) or {}
+    local found, at, mask = castForm(kept, formsByName())
+    if found ~= form then
+        at, mask = nil, nil
+    end
+    local cond
+    if form == 0 then
+        cond = leaveCondition(mask)
+    elseif form then
+        cond = condition(form)
+    end
+    local add = cond and equipLines(cond, db.weapons[form]) or {}
     if #add > 0 then
-        local _, at = castForm(kept, formsByName())
-        if not at or form == 0 then
+        if not at then
             for index, line in ipairs(kept) do
                 if line:find("^/cast") or line:find("^/use") then
                     at = index

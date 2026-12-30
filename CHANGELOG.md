@@ -20,7 +20,8 @@ What changed for players, newest first. The full guide is at
   so your form keys (the stance bar's) now shift and swap, and every macro that
   shifts gets the lines for its form's weapons, rewritten at each login and
   `/reload`. A new **Macros** page lists every macro and the form it is for:
-  choose **No form** for heals that take you out of a form.
+  a macro casting a spell that takes you out of a form, such as Entangling Roots
+  or a heal, is found as **No form** by itself, from the game's own spell data.
 - The rows under **One form in particular** now show each form's page and
   weapons side by side.
 

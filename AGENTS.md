@@ -86,6 +86,15 @@ This file is what an agent needs that those do not say.
   once (`RegisterForClicks("AnyUp", "AnyDown")`, as `SecureActionButton_OnClick`
   picks down or up by `ActionButtonUseKeyDown`). `tests/test_macros.lua` uses the
   user's druid's own macros (`WTF/Account/<account>/macros-cache.txt`).
+- **Which druid spells leave a form is the game's tables, `Spells.lua`, never a
+  list by hand.** `tools/build_spells.py` writes it: druid spells (`SkillLineAbility`
+  `ClassMask` 1024) flagged not while shapeshifted (`SpellMisc` `Attributes_0`
+  0x10000), with `SpellShapeshift.ShapeshiftMask_0`, a form's bit being
+  1 << (form id - 1) from its spell's aura 36 (`SpellEffect`). On build 71619 it
+  holds Entangling Roots, the heals and Moonfire, and not Barkskin, Nature's Grasp
+  or any cat or bear ability (Tiger's Fury's cat comes from `SpellAuraRestrictions`,
+  mask 0 but unflagged). Rebuild it when Forever's build changes. A macro's spell is
+  looked up by `C_Spell.GetSpellInfo(name).spellID`, the rank known: unseen in game.
 - **The settings canvas is about 680 by 569** (`Blizzard_SettingsPanel.xml`: 920 by
   724, its list 199 wide). A druid's page fills about 550 of it; a new section of
   rows will not fit without a scroll frame, which is why a form's weapons share

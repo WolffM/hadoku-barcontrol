@@ -127,10 +127,14 @@ it is for, just before the line that casts it:
 /cast [noform:3] Cat Form; Feral Charge
 ```
 
-A macro that casts a form is for that form, found by itself. A macro that leaves
-a form by casting a spell (a heal from cat form) names no form, so choose **No
-form** for it: it gets `/equipslot [form] …` lines, which swap only when you are
-in a form. The **Macros** page under Bar Control lists every macro with a
+A macro that casts a form is for that form, found by itself. A macro that casts
+a druid spell that cannot be cast in a form, such as Entangling Roots or
+Rejuvenation, takes you out of the form, so it is for **No form**, found by
+itself too. The game's own spell tables say which spells those are. It gets
+`/equipslot [form] …` lines, which swap only when you are in a form. A spell you
+can still cast in one of your forms (Moonfire in moonkin form) swaps only from
+the others, and a spell castable in every form (Barkskin) leaves the macro alone.
+Any other macro you can set to a form yourself. The **Macros** page under Bar Control lists every macro with a
 dropdown: **Found** (the form it casts, or leave it alone), **No form**, a form,
 or **Keep weapons out**.
 

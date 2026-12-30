@@ -57,11 +57,25 @@ return function(root)
     function InCombatLockdown() return state.combat end
     function GetShapeshiftForm() return state.form end
     function GetNumShapeshiftForms() return state.forms end
-    function GetShapeshiftFormInfo(index) return 1, false, true, 1000 + index end
+    -- state.formSpells[index] is a form's spell id; otherwise 1000 + index.
+    function GetShapeshiftFormInfo(index)
+        return 1, false, true, state.formSpells and state.formSpells[index] or 1000 + index
+    end
     -- state.formNames[index] names a form; otherwise "Form1001" and so on.
-    C_Spell = { GetSpellName = function(id)
-        return state.formNames and state.formNames[id - 1000] or ("Form" .. id)
-    end }
+    -- state.spellIDs[name] is a known spell's id, as C_Spell.GetSpellInfo gives it.
+    C_Spell = {
+        GetSpellName = function(id)
+            local index = id - 1000
+            for i, spell in ipairs(state.formSpells or {}) do
+                if spell == id then index = i end
+            end
+            return state.formNames and state.formNames[index] or ("Form" .. id)
+        end,
+        GetSpellInfo = function(name)
+            local id = state.spellIDs and state.spellIDs[name]
+            return id and { name = name, spellID = id }
+        end,
+    }
     function IsMounted() return state.mounted end
     function IsStealthed() return state.stealthed end
     SlashCmdList = {}

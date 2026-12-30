@@ -7,5 +7,6 @@
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## SavedVariablesPerCharacter: BarControlDB
 
+Spells.lua
 BarControl.lua
 Settings.lua

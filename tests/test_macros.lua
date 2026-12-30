@@ -12,6 +12,14 @@ state.twoHanded[force] = true
 
 state.forms = 4
 state.formNames = { "Dire Bear Form", "Aquatic Form", "Cat Form", "Travel Form" }
+state.formSpells = { 9634, 1066, 768, 783 }
+-- The spells the macros cast, by the ids the game gives; Spells.lua (the game's
+-- tables) says which take the druid out of a form.
+state.spellIDs = {
+    ["Entangling Roots"] = 339, Rejuvenation = 774, Claw = 1082, Pounce = 9005,
+    ["Feral Charge"] = 16979, Prowl = 5215, Dash = 1850, Enrage = 5229, Growl = 6795,
+    Barkskin = 22812, Moonfire = 8921,
+}
 state.bindings = {
     SHAPESHIFTBUTTON1 = { "F1" }, SHAPESHIFTBUTTON2 = { "F2" }, SHAPESHIFTBUTTON3 = { "F3" },
     SHAPESHIFTBUTTON4 = { "F4" }, SHAPESHIFTBUTTON5 = { "F5" },
@@ -66,8 +74,14 @@ check("Stealth too", state.macros[9].body:find(cat .. "\n/cast [noform:3] Cat Fo
 check("Enrage and Growl get bear's", state.macros[5].body:find(bear, 1, true)
     and state.macros[6].body:find(bear, 1, true))
 check("a character macro is found too", state.macros[11].body == bear .. "\n/cast Dire Bear Form")
-check("macros that cast no form are left", state.macros[4].body == before[4]
-    and state.macros[7].body == before[7] and state.macros[8].body == before[8])
+check("a macro that casts no form and no caster spell is left", state.macros[7].body == before[7])
+local caster = "/equipslot [form] 16 The Lobotomizer\n/equipslot [form] 17 Lei of the Lifegiver\n"
+check("Entangling Roots takes the druid out of forms: the macro is for no form",
+    state.macros[4].body == "#showtooltip\n" .. caster
+        .. "/cast [target=mouseover,harm,nodead][harm,nodead] Entangling Roots")
+-- Rejuvenation can be cast in Tree of Life only, a form this druid lacks.
+check("so is Rejuvenation's", state.macros[8].body == "#showtooltip\n" .. caster
+    .. "/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation")
 check("another character's macro keeps its lines", state.macros[10].body == before[10])
 check("the change is said", game.printedMatching("weapons updated in") >= 1)
 
@@ -77,7 +91,7 @@ fire("PLAYER_ENTERING_WORLD")
 fire("UPDATE_MACROS")
 check("a reload edits nothing more", state.edits == edits)
 
--- Rejuv drops a form: set by hand to no form, it gets the caster weapons.
+-- Set by hand to no form, the same lines.
 slash("macro rejuv 0")
 check("a macro set to no form gets its weapons when leaving any form", state.macros[8].body ==
     "#showtooltip\n/equipslot [form] 16 The Lobotomizer\n/equipslot [form] 17 Lei of the Lifegiver\n"
@@ -105,9 +119,10 @@ check("off keeps a macro's weapons out", state.macros[6].body == before[6]
 slash("macro growl auto")
 check("auto finds its form again", state.macros[6].body:find(bear, 1, true) ~= nil
     and BarControlDB.macros.Growl == nil)
-slash("macro rejuv auto")
-check("a macro set back to auto that casts no form is left clean", state.macros[8].body == before[8])
-slash("macro rejuv 0")
+slash("macro pounce 0")
+check("a macro set by hand to no form gets the lines", state.macros[7].body:find(caster, 1, true) ~= nil)
+slash("macro pounce auto")
+check("set back to auto, a macro that casts no form is left clean", state.macros[7].body == before[7])
 slash("macro nosuch 1")
 check("an unknown macro is refused", game.printedMatching("usage: /bc macro") == 1)
 
@@ -124,6 +139,7 @@ state.characterMacros = 1
 slash("macros")
 check("macros lists each with its form", game.printedMatching("^  Charge: Dire Bear Form %(found%)") == 1
     and game.printedMatching("^  Rejuv: No form$") == 1
+    and game.printedMatching("^  Engtangle: No form %(found%)$") == 1
     and game.printedMatching("^  Pounce: Leave alone$") == 1)
 check("and the keys taken", game.printedMatching("form keys: F1 Dire Bear Form, F2 Aquatic Form") == 1)
 
@@ -155,11 +171,13 @@ check("a row per macro name", count == 10)
 check("a found form shows as found", game.selected(rows.Growl.dropdown) == "Found: Dire Bear Form")
 check("a macro casting none offers to leave it", game.selected(rows.Pounce.dropdown) == "Found: Leave alone")
 check("one set by hand shows its form", game.selected(rows.Rejuv.dropdown) == "No form")
-game.choose(rows.Engtangle.dropdown, "No form")
-check("choosing a form there rewrites the macro", BarControlDB.macros.Engtangle == 0
-    and state.macros[4].body:find("/equipslot [form] 16 The Lobotomizer", 1, true) ~= nil)
-game.choose(rows.Engtangle.dropdown, "Found: Leave alone")
-check("and found again leaves it clean", state.macros[4].body == before[4])
+check("a caster spell's macro shows no form as found",
+    game.selected(rows.Engtangle.dropdown) == "Found: No form")
+game.choose(rows.Pounce.dropdown, "No form")
+check("choosing a form there rewrites the macro", BarControlDB.macros.Pounce == 0
+    and state.macros[7].body:find("/equipslot [form] 16 The Lobotomizer", 1, true) ~= nil)
+game.choose(rows.Pounce.dropdown, "Found: Leave alone")
+check("and found again leaves it clean", state.macros[7].body == before[7])
 
 -- In combat neither macros nor keys may change: held until it ends.
 state.combat = true
@@ -177,6 +195,25 @@ check("reset gives the keys back", next(state.overrides) == nil)
 check("reset takes the lines out", state.macros[1].body == before[1]
     and state.macros[2].body == before[2] and state.macros[11].body == before[11])
 check("but leaves another character's", state.macros[10].body == before[10])
-check("and a macro set by hand is cleaned too", state.macros[8].body == before[8])
+check("and a macro set by hand is cleaned too", state.macros[8].body == before[8]
+    and state.macros[4].body == before[4])
+
+-- A druid with Moonkin Form: Moonfire can be cast in it, so its macro swaps to
+-- no form's weapons from the other forms only. Barkskin leaves no form.
+state.forms = 5
+state.formNames[5], state.formSpells[5] = "Moonkin Form", 24858
+state.macros = {
+    macro("Moonfire", "/cast Moonfire"),
+    macro("Barkskin", "/cast Barkskin"),
+}
+state.characterMacros = 0
+gear(lobotomizer, lei)
+slash("weapons 0")
+check("a spell castable in moonkin form swaps from the others only",
+    state.macros[1].body == "/equipslot [form:1/2/3/4] 16 The Lobotomizer\n"
+        .. "/equipslot [form:1/2/3/4] 17 Lei of the Lifegiver\n/cast Moonfire")
+check("a spell castable in every form is left", state.macros[2].body == "/cast Barkskin")
+slash("weapons 0 off")
+check("and its lines come out like the rest", state.macros[1].body == "/cast Moonfire")
 
 game.finish()
