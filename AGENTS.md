@@ -46,7 +46,13 @@ This file is what an agent needs that those do not say.
   it does. The swap waits 0.1 s (the user's choice; it was 0.5) after `UPDATE_SHAPESHIFT_FORM` and is for the form
   held then (`SETTLE_SECONDS`): on 2026-12-29 the user's druid, going bear to cat,
   ended in caster form, likely from a swap fired on the moment of no form between
-  the two. Not confirmed: the weapons saved were not yet on disk. Never `ClearCursor` before a swap: an item the player holds is theirs,
+  the two. Not confirmed: the weapons saved were not yet on disk. The same day bear
+  to caster form left the bear's weapon on, cause unknown. Now the form is read again
+  0.1 s after each `UPDATE_SHAPESHIFT_FORM` (in case the event comes before the
+  game has the new form), and `BarControlDB.trace` keeps the last 40 steps: each
+  change of form and how it was seen, what each slot did, and the equipment
+  changes and game errors within 3 s of a swap. Read it in the saved file when a
+  swap does not happen, and drop the trace once swaps are seen working. Never `ClearCursor` before a swap: an item the player holds is theirs,
   so the swap waits for it (`C_Timer` retries, 10 at 0.5 s). Only main and off
   hand are saved, never ranged (a bow kept with a form would undo an upgrade; the
   agent's choice, 2026-12-29). Whether this client lets an addon swap weapons in

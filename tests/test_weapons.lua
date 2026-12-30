@@ -75,6 +75,20 @@ check("the passing no form swaps nothing", state.equipped[16] == sword
     and state.equipped[17] == shield and #state.timers == 0)
 slash("weapons 0 off")
 
+-- An event that comes before the game has the new form: the form read a
+-- moment later is the change, and the swap follows it.
+shift(1)
+gear(reaper, nil, sword, shield)
+fire("UPDATE_SHAPESHIFT_FORM")
+state.form = 2
+game.runTimers()
+game.runTimers()
+check("a form seen only after its event still swaps",
+    state.equipped[16] == sword and state.equipped[17] == shield)
+local traced = table.concat(BarControlDB.trace, "\n")
+check("the trace says how the change was seen", traced:find("1 %-> 2 %(read after its event%)") ~= nil)
+check("and what each slot did", traced:find("slot 17: nil %-> 12602 from bag 0/") ~= nil)
+
 -- A form with nothing saved leaves the weapons; so does the event with no change.
 shift(3)
 check("a form with no weapons leaves them", state.equipped[16] == sword)
@@ -180,6 +194,7 @@ check("nothing on: nothing saved", BarControlDB.weapons[2] == nil
     and game.printedMatching("no weapons on to save") == 1)
 slash("list")
 check("list shows what a form puts on", game.printedMatching("^  form 1 .*, puts on Arcanite Reaper$") == 1)
+check("the trace keeps the last 40 steps", #BarControlDB.trace == 40)
 slash("reset")
 check("reset clears the weapons", next(BarControlDB.weapons) == nil)
 

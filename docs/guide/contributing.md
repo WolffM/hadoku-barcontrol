@@ -52,7 +52,10 @@ A change of form also calls `swapWeapons`, a tenth of a second later
 Equipment Manager does (`EquipmentManager.lua`): `C_Container.PickupContainerItem`
 on the bag slot, then `PickupInventoryItem` on the weapon slot, which swaps the
 two. A locked item or one on the cursor waits for a `C_Timer` retry; each change
-of form starts a new turn, and a retry from an older turn stops.
+of form starts a new turn, and a retry from an older turn stops. The form is
+also read again a tenth of a second after each event, in case the event came
+first. Until swaps are seen working in game, `BarControlDB.trace` in the saved
+file keeps the last 40 steps of changing form and swapping.
 
 Whether the client lets an addon change the page during combat is not known in
 advance. If the game answers a call with `ADDON_ACTION_BLOCKED`, the addon notes

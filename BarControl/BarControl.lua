@@ -47,6 +47,22 @@ local function say(message)
     print(PREFIX .. message)
 end
 
+-- The last steps of changing form and swapping weapons, kept in the saved file
+-- (BarControlDB.trace) to see why a swap did not happen in game. Drop it once
+-- swaps are seen working.
+local TRACE_STEPS = 40
+local traceUntil = 0     -- equipment changes and errors are noted until then
+local function trace(text)
+    if not db then
+        return
+    end
+    db.trace = db.trace or {}
+    table.insert(db.trace, ("%.2f %s"):format(GetTime(), text))
+    while #db.trace > TRACE_STEPS do
+        table.remove(db.trace, 1)
+    end
+end
+
 local function setPage(page)
     if not page or GetActionBarPage() == page then
         return
@@ -151,10 +167,13 @@ end
 -- hand; try again shortly) or "missing".
 local function equipSlot(slot, link)
     local id = itemID(link)
-    if GetInventoryItemID("player", slot) == id then
+    local now = GetInventoryItemID("player", slot)
+    if now == id then
+        trace(("slot %d: %d already on"):format(slot, id))
         return "done"
     end
     if IsInventoryItemLocked(slot) then
+        trace(("slot %d: locked, wait"):format(slot))
         return "wait"
     end
     local bag, bagSlot, locked = findInBags(link)
@@ -167,29 +186,38 @@ local function equipSlot(slot, link)
             end
         end
         if not fromSlot then
+            trace(("slot %d: %d not found"):format(slot, id))
             return "missing"
         end
         locked = IsInventoryItemLocked(fromSlot)
     end
     if locked then
+        trace(("slot %d: %d locked, wait"):format(slot, id))
         return "wait"
     end
     equipping = true
+    traceUntil = GetTime() + 3
     if bag then
         C_Container.PickupContainerItem(bag, bagSlot)
     else
         PickupInventoryItem(fromSlot)
     end
-    if CursorHasItem() then
-        if C_PaperDollInfo.CursorCanGoInSlot(slot) then
+    local picked, fits, left = CursorHasItem(), nil, nil
+    if picked then
+        fits = C_PaperDollInfo.CursorCanGoInSlot(slot)
+        if fits then
             PickupInventoryItem(slot)
         end
         -- Still in hand if the slot would not take it or the swap was refused.
-        if CursorHasItem() then
+        left = CursorHasItem()
+        if left then
             ClearCursor()
         end
     end
     equipping = nil
+    trace(("slot %d: %s -> %d from %s, picked %s, fits %s, left in hand %s"):format(slot,
+        tostring(now), id, bag and ("bag " .. bag .. "/" .. bagSlot) or ("slot " .. fromSlot),
+        tostring(picked), tostring(fits), tostring(left)))
     return "done"
 end
 
@@ -197,16 +225,20 @@ local function equipWeapons(turn, tries)
     if turn ~= swapTurn then
         return
     end
-    local set = db.weapons[GetShapeshiftForm()]
+    local form = GetShapeshiftForm()
+    local set = db.weapons[form]
     if not set then
+        trace(("swap: form %d has no weapons"):format(form))
         return
     end
     if equipBlocked and InCombatLockdown() then
+        trace("swap: held for combat")
         weaponsHeld = true
         return
     end
     -- An item the player is holding is theirs: never drop it to swap.
     local wait = CursorHasItem()
+    trace(("swap: form %d, try %d%s"):format(form, tries, wait and ", cursor busy" or ""))
     local missing = {}
     if not wait then
         for _, slot in ipairs(WEAPON_SLOTS) do
@@ -271,15 +303,45 @@ function handlers.PLAYER_ENTERING_WORLD()
     last.stealthed = IsStealthed()
 end
 
--- Also fires when nothing changed (cooldowns, usability), hence the compare.
-function handlers.UPDATE_SHAPESHIFT_FORM()
-    local form = GetShapeshiftForm()
-    if form == last.form then
-        return
-    end
+local function formChanged(form, how)
+    trace(("form %s -> %d (%s)"):format(tostring(last.form), form, how))
     last.form = form
     setPage(db.forms[form] or db.rules.shapeshift)
     swapWeapons(true)
+end
+
+local recheckPending
+
+-- Also fires when nothing changed (cooldowns, usability), hence the compare.
+-- The form is read again a moment later too, in case the event came before
+-- the game had the new form.
+function handlers.UPDATE_SHAPESHIFT_FORM()
+    local form = GetShapeshiftForm()
+    if form ~= last.form then
+        formChanged(form, "event")
+    end
+    if not recheckPending then
+        recheckPending = true
+        C_Timer.After(SETTLE_SECONDS, function()
+            recheckPending = nil
+            local now = GetShapeshiftForm()
+            if now ~= last.form then
+                formChanged(now, "read after its event")
+            end
+        end)
+    end
+end
+
+function handlers.PLAYER_EQUIPMENT_CHANGED(slot)
+    if GetTime() < traceUntil and (slot == WEAPON_SLOTS[1] or slot == WEAPON_SLOTS[2]) then
+        trace(("equipped: slot %d now %s"):format(slot, tostring(GetInventoryItemID("player", slot))))
+    end
+end
+
+function handlers.UI_ERROR_MESSAGE(_, message)
+    if GetTime() < traceUntil then
+        trace("game error: " .. tostring(message))
+    end
 end
 
 function handlers.PLAYER_MOUNT_DISPLAY_CHANGED()

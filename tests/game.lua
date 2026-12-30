@@ -115,6 +115,7 @@ return function(root)
             state.bags[bag][bagSlot], state.equipped[17] = state.equipped[17], nil
         end
     end
+    function GetTime() return state.time or 0 end
     C_Timer = { After = function(_, fn) state.timers[#state.timers + 1] = fn end }
     function game.runTimers()
         local due = state.timers
