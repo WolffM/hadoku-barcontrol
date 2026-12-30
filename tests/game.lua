@@ -3,13 +3,22 @@
 --   local game = dofile(root .. "/tests/game.lua")(root)
 -- game.state is what the "game" is doing; game.fire(event, ...) sends an event
 -- to the addon; game.slash(text) types /bc text; game.check(name, ok) records
--- a result and game.finish() exits non-zero if any failed.
+-- a result and game.finish() exits non-zero if any failed. game.item(id, name)
+-- makes an item link; state.equipped[slot] and state.bags[bag][slot] hold them;
+-- game.runTimers() runs what C_Timer.After was given.
 return function(root)
     local state = {
         page = 1, form = 0, forms = 3, mounted = false, stealthed = false,
         combat = false,
         protected = false,  -- the client refuses ChangeActionBarPage in combat
+        protectedEquip = false, -- the client refuses PickupInventoryItem in combat
         printed = {},
+        equipped = {},      -- [slot] = link
+        bags = { [0] = {}, {}, {}, {}, {} },  -- [bag][slot] = link, 16 slots each
+        locked = {},        -- [link] = true: the item cannot be picked up yet
+        twoHanded = {},     -- [link] = true: equipping it empties the off hand
+        cursor = nil,       -- { link = ..., bag = ..., slot = ... } or { link = ..., inv = ... }
+        timers = {},
     }
     local eventFrame
     local frames = {}
@@ -45,6 +54,73 @@ return function(root)
     function IsMounted() return state.mounted end
     function IsStealthed() return state.stealthed end
     SlashCmdList = {}
+
+    function game.item(id, name)
+        return ("|cff1eff00|Hitem:%d::::::::60:::::|h[%s]|h|r"):format(id, name)
+    end
+    local function idOf(link) return link and tonumber(link:match("item:(%d+)")) end
+
+    INVSLOT_MAINHAND, INVSLOT_OFFHAND = 16, 17
+    NUM_BAG_SLOTS = 4
+    function GetInventoryItemLink(_, slot) return state.equipped[slot] end
+    function GetInventoryItemID(_, slot) return idOf(state.equipped[slot]) end
+    function IsInventoryItemLocked(slot)
+        return state.equipped[slot] ~= nil and state.locked[state.equipped[slot]] == true
+    end
+    function CursorHasItem() return state.cursor ~= nil end
+    function ClearCursor() state.cursor = nil end
+    C_Container = {
+        GetContainerNumSlots = function() return 16 end,
+        GetContainerItemInfo = function(bag, slot)
+            local link = state.bags[bag][slot]
+            return link and { hyperlink = link, itemID = idOf(link), isLocked = state.locked[link] == true }
+        end,
+        PickupContainerItem = function(bag, slot)
+            local link = state.bags[bag][slot]
+            if link and not state.locked[link] then
+                state.cursor = { link = link, bag = bag, slot = slot }
+            end
+        end,
+    }
+    C_PaperDollInfo = { CursorCanGoInSlot = function(slot) return slot == 16 or slot == 17 end }
+    local function freeBagSlot()
+        for bag = 0, 4 do
+            for slot = 1, 16 do
+                if not state.bags[bag][slot] then return bag, slot end
+            end
+        end
+    end
+    -- The game's swap: what was in the slot goes where the cursor's item came
+    -- from; a two-hander put in the main hand sends the off hand to a bag.
+    function PickupInventoryItem(slot)
+        local held = state.cursor
+        if not held then
+            if state.equipped[slot] then state.cursor = { link = state.equipped[slot], inv = slot } end
+            return
+        end
+        if state.protectedEquip and state.combat then
+            game.fire("ADDON_ACTION_BLOCKED", "BarControl", "PickupInventoryItem()")
+            return
+        end
+        local old = state.equipped[slot]
+        state.equipped[slot] = held.link
+        if held.inv then
+            state.equipped[held.inv] = old
+        else
+            state.bags[held.bag][held.slot] = old
+        end
+        state.cursor = nil
+        if slot == 16 and state.twoHanded[held.link] and state.equipped[17] then
+            local bag, bagSlot = freeBagSlot()
+            state.bags[bag][bagSlot], state.equipped[17] = state.equipped[17], nil
+        end
+    end
+    C_Timer = { After = function(_, fn) state.timers[#state.timers + 1] = fn end }
+    function game.runTimers()
+        local due = state.timers
+        state.timers = {}
+        for _, fn in ipairs(due) do fn() end
+    end
 
     -- Any method a widget is asked for exists and does nothing, except the few
     -- the tests read back.

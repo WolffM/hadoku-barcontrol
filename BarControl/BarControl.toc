@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Bar Control
-## Notes: Rules for which action bar page you are on: switch to a page when you shapeshift, enter or leave combat, mount, or stealth. /bc
+## Notes: Rules for which action bar page you are on: switch to a page when you shapeshift, enter or leave combat, mount, or stealth; a form can put on its own weapons. /bc
 ## Author: WolffM
 ## Version: @project-version@
 ## Category: Action Bars

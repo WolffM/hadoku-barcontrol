@@ -1,4 +1,5 @@
--- The page under Options > AddOns: a dropdown per rule and per form.
+-- The page under Options > AddOns: a dropdown per rule and per form, and the
+-- weapons each form puts on.
 local root = ...
 local game = dofile(root .. "/tests/game.lua")(root)
 local state, fire, slash, check = game.state, game.fire, game.slash, game.check
@@ -24,16 +25,41 @@ check("choosing nothing clears it", BarControlDB.rules.combat == nil)
 
 -- dropdowns[8] is "no form", [9] the first form.
 check("a form starts on the shapeshift rule",
-    game.selected(dropdowns[9]) == "Same as any form change")
+    game.selected(dropdowns[9]) == "Same as any form")
 game.choose(dropdowns[9], "Page 3")
 check("choosing a page for a form sets it", BarControlDB.forms[1] == 3)
 state.page, state.form = 2, 1
 fire("UPDATE_SHAPESHIFT_FORM")
 check("and the rule then applies", state.page == 3)
 
+-- Each form's row shows its weapons, with buttons to save and clear them.
+local function formRows()
+    local rows = {}
+    for _, frame in ipairs(game.frames) do
+        if rawget(frame, "weapons") then rows[#rows + 1] = frame end
+    end
+    return rows
+end
+local rows = formRows()
+check("each form's row says it leaves the weapons", #rows == 4
+    and rows[2].weapons.text == "Leave as they are")
+check("form rows are named by the form", rows[1].label.text == "No form"
+    and rows[2].label.text == "Form1001")
+state.equipped[16] = game.item(12784, "Arcanite Reaper")
+rows[2].save.scripts.OnClick(rows[2].save)
+check("Use equipped saves and shows it", BarControlDB.weapons[1][16] == state.equipped[16]
+    and rows[2].weapons.text == "Arcanite Reaper")
+rows[2].clear.scripts.OnClick(rows[2].clear)
+check("Clear forgets it", BarControlDB.weapons[1] == nil
+    and rows[2].weapons.text == "Leave as they are")
+slash("weapons 2")
+panel.scripts.OnShow(panel)
+check("weapons saved from chat show when the page opens",
+    rows[3].weapons.text == "Arcanite Reaper")
+
 slash("reset")
 check("the page follows a reset from chat",
-    game.selected(dropdowns[9]) == "Same as any form change"
+    game.selected(dropdowns[9]) == "Same as any form"
         and game.selected(dropdowns[1]) == "Page 1")
 
 -- A character that gains a form gets a row the next time the page is shown;

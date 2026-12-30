@@ -3,6 +3,15 @@
 What changed for players, newest first. The full guide is at
 [github.com/WolffM/hadoku-barcontrol](https://github.com/WolffM/hadoku-barcontrol/blob/main/docs/guide/features.md).
 
+## v1.1.0
+
+- A form can put on weapons of its own: put them on, click **Use equipped** on
+  that form's row in `/bc` (or type `/bc weapons <number>`), and entering the
+  form puts them on from your bags. A warrior can keep a two-hander for Battle
+  Stance and a sword and shield for Defensive Stance.
+- The rows under **One form in particular** now show each form's page and
+  weapons side by side.
+
 ## v1.0.0
 
 - The first release. Rules that switch your main action bar to a page of your

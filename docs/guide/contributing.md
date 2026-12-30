@@ -24,17 +24,20 @@ lists them.
 | Path                        | What it is                                                                                  |
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `BarControl/BarControl.toc` | What the game reads first: the addon's name, its files in order, what it saves               |
-| `BarControl/BarControl.lua` | The rules, the game events that fire them, the change of page itself, and the `/bc` commands |
-| `BarControl/Settings.lua`   | The page under Options > AddOns: a dropdown per rule and per form                            |
+| `BarControl/BarControl.lua` | The rules, the game events that fire them, the change of page itself, a form's weapon swap, and the `/bc` commands |
+| `BarControl/Settings.lua`   | The page under Options > AddOns: a dropdown per rule, and per form a dropdown and its weapons |
 | `tests/game.lua`            | A stand-in for the game's API, and a loader that runs the addon's files as the game does    |
 | `tests/test_rules.lua`      | Which page each event leaves the bar on, and what the chat commands refuse                  |
-| `tests/test_settings.lua`   | What each dropdown shows and sets                                                           |
+| `tests/test_settings.lua`   | What each dropdown and weapons button shows and sets                                        |
+| `tests/test_weapons.lua`    | What a form's weapons swap takes from where, when it waits, and what it refuses              |
 | `tools/install.sh`          | Copies the addon into the game                                                              |
 | `docs/curseforge/`          | The CurseForge page's text and logo, pasted in by hand                                      |
 
 The rules live in `BarControlDB`, saved per character: `rules` maps a rule's
-name to a page, and `forms` maps a form's number to a page. A missing entry
-means "do nothing" for a rule and "follow `shapeshift`" for a form.
+name to a page, `forms` maps a form's number to a page, and `weapons` maps a
+form's number to the item links to put in the main hand (16) and off hand (17).
+A missing entry means "do nothing" for a rule, "follow `shapeshift`" for a form's
+page, and "leave the weapons" for its weapons.
 
 Every rule goes through one function, `setPage`. It does nothing if the bar is
 already there. Otherwise it calls the game's `ChangeActionBarPage`.
@@ -44,11 +47,17 @@ what it last saw (the form, mounted or not, stealthed or not) and acts only on a
 difference. `PLAYER_ENTERING_WORLD` records the starting state without firing a
 rule, so logging in does not move the bar.
 
+A change of form also calls `swapWeapons`. It does what the game's own
+Equipment Manager does (`EquipmentManager.lua`): `C_Container.PickupContainerItem`
+on the bag slot, then `PickupInventoryItem` on the weapon slot, which swaps the
+two. A locked item or one on the cursor waits for a `C_Timer` retry; each change
+of form starts a new turn, and a retry from an older turn stops.
+
 Whether the client lets an addon change the page during combat is not known in
 advance. If the game answers a call with `ADDON_ACTION_BLOCKED`, the addon notes
 that this client refuses, keeps the page it wanted, and applies it on
 `PLAYER_REGEN_ENABLED`, when combat ends. Later calls in combat are held
-without being tried.
+without being tried. Weapon swaps are handled the same way, apart.
 
 More, for an agent or anyone changing the code: [AGENTS.md](../../AGENTS.md).
 
@@ -63,8 +72,9 @@ pinned checksum. Then it checks the syntax of every Lua file and runs the two
 test files. CI (`.github/workflows/ci.yml`) runs the same script on every push
 to `main` and every pull request.
 
-The tests cannot see the game. How the settings page looks, and what the client
-does with a change of page in combat, are tried in game before a release.
+The tests cannot see the game. How the settings page looks, what the client
+does with a change of page in combat, and whether a weapon swap goes through in
+and out of combat, are tried in game before a release.
 
 ## Releasing
 

@@ -12,11 +12,12 @@ Bar Control fixes that with rules. A rule says: when this happens, go to that
 page. Out of the box there is one, and it covers the case above: on any change
 of form or stance, go to page 1. You can add more, for entering and leaving
 combat, mounting and dismounting, and entering and leaving stealth, and you can
-give one form a page of its own.
+give one form a page of its own, and weapons of its own that go on when you
+enter it.
 
 Type `/bc` in game to open its settings page, where each rule is a dropdown.
 
-- [Features](features.md): the rules, a page for one form, the settings page, the chat commands.
+- [Features](features.md): the rules, a page for one form, weapons for a form, the settings page, the chat commands.
 - [Contributing](contributing.md): running it, how the parts fit, the tests.
 - [History](history.md): one day in a folder, then a repository.
 - [Trivia](trivia.md)

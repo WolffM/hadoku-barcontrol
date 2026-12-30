@@ -14,6 +14,8 @@ Control puts the bar back for you.
   or leave combat, mount or dismount, or enter or leave stealth.
 - **A page for one form:** give a single form its own page, and let the others
   share one.
+- **Weapons for a form:** save a form's weapons, such as a shield for Defensive
+  Stance, and they go on when you enter it.
 - **A settings page:** every rule is a dropdown under Options > AddOns.
 - **Per character:** a druid and a warrior keep their own rules.
 

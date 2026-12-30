@@ -2,7 +2,7 @@ title: Bar Control
 summary: >-
   A World of Warcraft: Forever addon that decides which page your main action
   bar is on. You give it rules, such as going back to page 1 whenever you change
-  form, and it follows them.
+  form, and it follows them. A form can also put on weapons of its own.
 features:
   - name: Rules
     summary: 'Switch to a page of your choice on any change of form or stance, on entering or leaving combat, on mounting or dismounting, and on entering or leaving stealth.'
@@ -10,6 +10,9 @@ features:
   - name: A page for one form
     summary: 'Give a single form its own page, such as page 2 for cat form. It wins over the rule for any form.'
     anchor: a-page-for-one-form
+  - name: Weapons for a form
+    summary: 'Save the weapons you have on for a form, such as sword and shield for Defensive Stance, and entering the form puts them on.'
+    anchor: weapons-for-a-form
   - name: Settings page
     summary: 'One dropdown per rule and per form, under Options > AddOns or by typing /bc. Rules are kept per character.'
     anchor: settings-page

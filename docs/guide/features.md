@@ -1,8 +1,8 @@
 # Features
 
-Bar Control changes the page of your main action bar when something happens.
-Everything here is set per character, so a druid and a warrior keep their own
-rules.
+Bar Control changes the page of your main action bar when something happens,
+and can put on the weapons you chose for a form when you enter it. Everything
+here is set per character, so a druid and a warrior keep their own rules.
 
 ## Rules
 
@@ -31,7 +31,8 @@ If the bar is already on the rule's page, nothing happens.
 
 What it does not do: it changes the page of the main action bar only, never the
 other bars, and it never moves, hides or resizes a bar. It does not change what
-is on a page. It has no rule for a target, a talent or a zone.
+is on a page. It has no rule for a target, a talent or a zone. The one thing it
+does besides the page is a form's weapons, below.
 
 ### In combat
 
@@ -47,9 +48,9 @@ whatever the `shapeshift` rule says. Every other form still follows
 `shapeshift`.
 
 Type `/bc` and look under **One form in particular**. There is a row for each
-form your character has, by name, and one for **no form**, which is what you
-enter when you shift out. Choose a page, or **Same as any form change** to go
-back to following `shapeshift`.
+form your character has, by name, and one for **No form**, which is what you
+enter when you shift out. Choose a page from the **Page** dropdown, or
+**Same as any form** to go back to following `shapeshift`.
 
 For example: `shapeshift` on page 1 and cat form on page 2 sends cat form to
 page 2 and every other form, and shifting out, to page 1.
@@ -58,14 +59,48 @@ The list is read from your character each time the page is opened, so a form
 you learn appears the next time. It does not cover a form the game does not
 list on the stance bar.
 
+## Weapons for a form
+
+A form can also put on weapons. A warrior can keep a two-hander for Battle
+Stance and a sword and shield for Defensive Stance, and get them by changing
+stance.
+
+To set it, put on the weapons you want for the form, then click **Use equipped**
+on that form's row under **One form in particular** (or type
+`/bc weapons <number>`). The row shows what it saved. **Clear** (or
+`/bc weapons <number> off`) leaves that form's weapons alone again. A form with
+nothing saved never touches your weapons.
+
+When you enter the form, Bar Control takes each saved weapon from your bags, or
+from your other hand if it is there, and puts it on, main hand first. A
+two-hander puts the off-hand item in your bags, as it does when you equip one
+yourself, so keep a bag slot free. If you have two of the same weapon, the one
+you saved (with its enchant) goes on.
+
+- It saves the main hand and the off hand only, never the ranged slot, so a bow
+  you upgrade is not swapped back for the old one.
+- It never empties a hand: a form saved with nothing in the off hand leaves
+  whatever is there, unless the main hand is a two-hander.
+- If a saved weapon is not in your bags, it says so in chat and puts on the rest.
+- If you are holding an item on the cursor, or the game is still finishing a
+  swap, it waits half a second and tries again, for up to five seconds.
+- Shifting again before it is done is fine: the newest form wins.
+
+### In combat
+
+As with pages: if the game refuses the swap during a fight, Bar Control says so
+once in chat, puts back what it picked up, and puts on the form's weapons when
+the fight ends.
+
 ## Settings page
 
 The settings page is under **Options > AddOns > Bar Control**. Typing `/bc`
 opens it directly.
 
 It has two parts. **When this happens** has a row for each rule above.
-**One form in particular** has a row for each form. Every row is a dropdown, and
-a choice takes effect at once: there is nothing to save or apply.
+**One form in particular** has a row for each form: its page dropdown, the
+weapons it puts on, and the **Use equipped** and **Clear** buttons. A choice
+takes effect at once: there is nothing to save or apply.
 
 It does not show which page the bar is on now; `/bc list` does.
 
@@ -76,11 +111,13 @@ Everything on the settings page can be done from chat.
 | Command                       | What it does                                              |
 | ----------------------------- | --------------------------------------------------------- |
 | `/bc`                         | Opens the settings page                                   |
-| `/bc list`                    | Lists every rule and form, and the page the bar is on now |
+| `/bc list`                    | Lists every rule and form (with its weapons), and the page the bar is on now |
 | `/bc <rule> <1-6>`            | Sets a rule, such as `/bc mount 6`                        |
 | `/bc <rule> off`              | Turns a rule off, such as `/bc shapeshift off`            |
 | `/bc form <number> <1-6>`     | Gives a form its own page, such as `/bc form 2 4`         |
 | `/bc form <number> off`       | Sends that form back to the `shapeshift` rule             |
+| `/bc weapons <number>`        | Saves the weapons you have on for that form               |
+| `/bc weapons <number> off`    | That form leaves your weapons alone again                 |
 | `/bc reset`                   | Back to the one starting rule                             |
 
 `/barcontrol` works wherever `/bc` does. A form's number is the one `/bc list`

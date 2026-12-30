@@ -1,6 +1,7 @@
 -- Bar Control: rules that put the main action bar on a chosen page when
--- something happens. Rules are saved per character; /bc opens the settings
--- page (Settings.lua) and the other /bc commands edit them from chat.
+-- something happens, and the weapons a form puts on. Rules are saved per
+-- character; /bc opens the settings page (Settings.lua) and the other /bc
+-- commands edit them from chat.
 local ADDON, ns = ...
 
 local MAX_PAGE = NUM_ACTIONBAR_PAGES or 6
@@ -26,7 +27,8 @@ end
 local function defaults()
     -- rules[trigger] = page. forms[index] = page for entering that one form
     -- (0 is no form); a form's own page wins over the "shapeshift" rule.
-    return { rules = { shapeshift = 1 }, forms = {} }
+    -- weapons[index] = { [slot] = item link } to put on when entering it.
+    return { rules = { shapeshift = 1 }, forms = {}, weapons = {} }
 end
 
 local db                 -- also ns.db, for the settings page
@@ -35,6 +37,11 @@ local attempting         -- page of the call in flight, for the blocked check
 local pending            -- page to apply once combat ends
 local combatBlocked      -- this client refuses page changes in combat
 local warnedBlocked
+local equipping          -- a weapon swap is in flight, for the blocked check
+local weaponsHeld        -- swap the weapons once combat ends
+local equipBlocked       -- this client refuses weapon swaps in combat
+local warnedEquip
+local swapTurn = 0       -- bumped by each change of form; a retry of an older one stops
 
 local function say(message)
     print(PREFIX .. message)
@@ -70,6 +77,167 @@ local function formName(index)
 end
 ns.FormName = formName
 
+-- Weapons ---------------------------------------------------------------------
+
+-- Main hand first: a two-hander put there empties the off hand by itself.
+-- No ranged slot: a bow saved with a form would come back after an upgrade.
+local WEAPON_SLOTS = { INVSLOT_MAINHAND or 16, INVSLOT_OFFHAND or 17 }
+ns.WEAPON_SLOTS = WEAPON_SLOTS
+local RETRY_SECONDS = 0.5
+local RETRIES = 10
+
+local function itemID(link)
+    return link and tonumber(link:match("item:(%d+)"))
+end
+
+local function itemName(link)
+    return link and link:match("%[(.-)%]") or "?"
+end
+
+-- "Arcanite Reaper", "Sword / Shield", or nil for none saved.
+local function weaponsText(set)
+    if not set then
+        return nil
+    end
+    local names = {}
+    for _, slot in ipairs(WEAPON_SLOTS) do
+        if set[slot] then
+            names[#names + 1] = itemName(set[slot])
+        end
+    end
+    return #names > 0 and table.concat(names, " / ") or nil
+end
+ns.WeaponsText = weaponsText
+
+-- What is in the weapon slots now, or nil with nothing in either.
+local function equippedWeapons()
+    local set, any = {}, false
+    for _, slot in ipairs(WEAPON_SLOTS) do
+        set[slot] = GetInventoryItemLink("player", slot)
+        any = any or set[slot] ~= nil
+    end
+    return any and set or nil
+end
+
+function ns.SaveWeapons(index)
+    db.weapons[index] = equippedWeapons()
+    return db.weapons[index]
+end
+
+-- The bag and slot of an item, the exact copy (same enchant) first.
+local function findInBags(link)
+    local id, sameID = itemID(link), nil
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.hyperlink == link then
+                return bag, slot, info.isLocked
+            elseif info and info.itemID == id and not sameID then
+                sameID = { bag, slot, info.isLocked }
+            end
+        end
+    end
+    if sameID then
+        return sameID[1], sameID[2], sameID[3]
+    end
+end
+
+-- Put one saved weapon in its slot: "done", "wait" (something is locked or in
+-- hand; try again shortly) or "missing".
+local function equipSlot(slot, link)
+    local id = itemID(link)
+    if GetInventoryItemID("player", slot) == id then
+        return "done"
+    end
+    if IsInventoryItemLocked(slot) then
+        return "wait"
+    end
+    local bag, bagSlot, locked = findInBags(link)
+    local fromSlot
+    if not bag then
+        -- Held in the other hand: swap hands.
+        for _, other in ipairs(WEAPON_SLOTS) do
+            if other ~= slot and GetInventoryItemID("player", other) == id then
+                fromSlot = other
+            end
+        end
+        if not fromSlot then
+            return "missing"
+        end
+        locked = IsInventoryItemLocked(fromSlot)
+    end
+    if locked then
+        return "wait"
+    end
+    equipping = true
+    if bag then
+        C_Container.PickupContainerItem(bag, bagSlot)
+    else
+        PickupInventoryItem(fromSlot)
+    end
+    if CursorHasItem() then
+        if C_PaperDollInfo.CursorCanGoInSlot(slot) then
+            PickupInventoryItem(slot)
+        end
+        -- Still in hand if the slot would not take it or the swap was refused.
+        if CursorHasItem() then
+            ClearCursor()
+        end
+    end
+    equipping = nil
+    return "done"
+end
+
+local function equipWeapons(turn, tries)
+    if turn ~= swapTurn then
+        return
+    end
+    local set = db.weapons[GetShapeshiftForm()]
+    if not set then
+        return
+    end
+    if equipBlocked and InCombatLockdown() then
+        weaponsHeld = true
+        return
+    end
+    -- An item the player is holding is theirs: never drop it to swap.
+    local wait = CursorHasItem()
+    local missing = {}
+    if not wait then
+        for _, slot in ipairs(WEAPON_SLOTS) do
+            local link = set[slot]
+            if link then
+                local result = equipSlot(slot, link)
+                if weaponsHeld then
+                    return
+                end
+                -- The main hand first: a shield waits for the two-hander to go.
+                if result == "wait" then
+                    wait = true
+                    break
+                end
+                if result == "missing" then
+                    missing[#missing + 1] = itemName(link)
+                end
+            end
+        end
+    end
+    if wait and tries < RETRIES then
+        C_Timer.After(RETRY_SECONDS, function()
+            equipWeapons(turn, tries + 1)
+        end)
+    end
+    if #missing > 0 and tries == 0 then
+        say("not in your bags: " .. table.concat(missing, ", ") .. ".")
+    end
+end
+
+local function swapWeapons()
+    swapTurn = swapTurn + 1
+    weaponsHeld = nil
+    equipWeapons(swapTurn, 0)
+end
+
 local handlers = {}
 
 function handlers.ADDON_LOADED(name)
@@ -80,6 +248,7 @@ function handlers.ADDON_LOADED(name)
     db = BarControlDB
     db.rules = db.rules or {}
     db.forms = db.forms or {}
+    db.weapons = db.weapons or {}
     ns.db = db
     ns.RegisterSettings()
 end
@@ -98,6 +267,7 @@ function handlers.UPDATE_SHAPESHIFT_FORM()
     end
     last.form = form
     setPage(db.forms[form] or db.rules.shapeshift)
+    swapWeapons()
 end
 
 function handlers.PLAYER_MOUNT_DISPLAY_CHANGED()
@@ -126,12 +296,28 @@ function handlers.PLAYER_REGEN_ENABLED()
     local page = db.rules.nocombat or pending
     pending = nil
     setPage(page)
+    if weaponsHeld then
+        swapWeapons()
+    end
 end
 
--- If the client protects page changes in combat, hold the page until combat
--- ends instead of failing on every shift.
+-- If the client protects page changes or weapon swaps in combat, hold them
+-- until combat ends instead of failing on every shift.
 function handlers.ADDON_ACTION_BLOCKED(name, func)
-    if name ~= ADDON or not attempting then
+    if name ~= ADDON then
+        return
+    end
+    if equipping then
+        equipBlocked = true
+        weaponsHeld = true
+        if not warnedEquip then
+            warnedEquip = true
+            say("this client blocks weapon swaps in combat (" .. tostring(func)
+                .. "); a form's weapons will go on when combat ends.")
+        end
+        return
+    end
+    if not attempting then
         return
     end
     combatBlocked = true
@@ -175,11 +361,13 @@ local function listRules()
         print(("  %s - %s: %s"):format(trigger.key, trigger.text, pageText(db.rules[trigger.key])))
     end
     for index = 0, GetNumShapeshiftForms() do
-        print(("  form %d - entering %s: %s"):format(index, formName(index),
-            db.forms[index] and pageText(db.forms[index]) or "follows shapeshift"))
+        local weapons = weaponsText(db.weapons[index])
+        print(("  form %d - entering %s: %s%s"):format(index, formName(index),
+            db.forms[index] and pageText(db.forms[index]) or "follows shapeshift",
+            weapons and (", puts on " .. weapons) or ""))
     end
     print("  /bc (settings page)   /bc <rule> <1-" .. MAX_PAGE .. "|off>   /bc form <number> <1-"
-        .. MAX_PAGE .. "|off>   /bc reset")
+        .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc reset")
 end
 
 SLASH_BARCONTROL1 = "/bc"
@@ -209,6 +397,21 @@ SlashCmdList.BARCONTROL = function(input)
         db.forms[index] = page
         say("entering " .. formName(index) .. ": "
             .. (page and pageText(page) or "follows shapeshift"))
+    elseif words[1] == "weapons" then
+        local index = tonumber(words[2])
+        if not index or index < 0 or index > GetNumShapeshiftForms()
+            or (words[3] and words[3] ~= "off") then
+            say("usage: /bc weapons <0-" .. GetNumShapeshiftForms() .. "> [off]")
+            return
+        end
+        if words[3] == "off" then
+            db.weapons[index] = nil
+            say("entering " .. formName(index) .. ": weapons left as they are")
+            return
+        end
+        local saved = ns.SaveWeapons(index)
+        say("entering " .. formName(index) .. ": "
+            .. (saved and ("puts on " .. weaponsText(saved)) or "no weapons on to save"))
     elseif TRIGGER_BY_KEY[words[1]] then
         local page = parsePage(words[2])
         if page == false then
