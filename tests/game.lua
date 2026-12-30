@@ -5,13 +5,16 @@
 -- to the addon; game.slash(text) types /bc text; game.check(name, ok) records
 -- a result and game.finish() exits non-zero if any failed. game.item(id, name)
 -- makes an item link; state.equipped[slot] and state.bags[bag][slot] hold them;
--- game.runTimers() runs what C_Timer.After was given.
+-- game.runTimers() runs what C_Timer.After was given, game.settle() until none
+-- is left.
 return function(root)
     local state = {
         page = 1, form = 0, forms = 3, mounted = false, stealthed = false,
         combat = false,
         protected = false,  -- the client refuses ChangeActionBarPage in combat
         protectedEquip = false, -- the client refuses PickupInventoryItem in combat
+        refuseEquip = false,    -- the client refuses PickupInventoryItem now (mid-cast)
+        casting = false,
         printed = {},
         equipped = {},      -- [slot] = link
         bags = { [0] = {}, {}, {}, {}, {} },  -- [bag][slot] = link, 16 slots each
@@ -98,7 +101,7 @@ return function(root)
             if state.equipped[slot] then state.cursor = { link = state.equipped[slot], inv = slot } end
             return
         end
-        if state.protectedEquip and state.combat then
+        if state.refuseEquip or (state.protectedEquip and state.combat) then
             game.fire("ADDON_ACTION_BLOCKED", "BarControl", "PickupInventoryItem()")
             return
         end
@@ -116,11 +119,20 @@ return function(root)
         end
     end
     function GetTime() return state.time or 0 end
+    function UnitCastingInfo() if state.casting then return "Summon Mount" end end
+    function UnitChannelInfo() end
     C_Timer = { After = function(_, fn) state.timers[#state.timers + 1] = fn end }
     function game.runTimers()
         local due = state.timers
         state.timers = {}
         for _, fn in ipairs(due) do fn() end
+    end
+    -- Every timer, and the ones they set, until none is left (or 100 rounds).
+    function game.settle()
+        for _ = 1, 100 do
+            if #state.timers == 0 then return end
+            game.runTimers()
+        end
     end
 
     -- Any method a widget is asked for exists and does nothing, except the few

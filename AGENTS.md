@@ -53,7 +53,13 @@ This file is what an agent needs that those do not say.
   change of form and how it was seen, what each slot did, and the equipment
   changes and game errors within 3 s of a swap. Read it in the saved file when a
   swap does not happen, and drop the trace once swaps are seen working. Never `ClearCursor` before a swap: an item the player holds is theirs,
-  so the swap waits for it (`C_Timer` retries, 10 at 0.5 s). Only main and off
+  so the swap waits for it (`C_Timer` retries, 40 at 0.25 s). It waits too while
+  casting (`UnitCastingInfo`). Each pass tries one slot and the next pass checks it
+  took: the trace of 2026-12-29 showed the game refuse a swap mid-mount (left in
+  hand, `ADDON_ACTION_BLOCKED` out of combat) and say "You can't do that right now"
+  to both hands in one instant, where the addon had counted each try as done. A
+  block out of combat is only retried; only in combat does it hold swaps till
+  combat ends. Only main and off
   hand are saved, never ranged (a bow kept with a form would undo an upgrade; the
   agent's choice, 2026-12-29). Whether this client lets an addon swap weapons in
   combat is unknown: it tries, and on `ADDON_ACTION_BLOCKED` holds the swap until

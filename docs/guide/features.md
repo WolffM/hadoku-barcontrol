@@ -82,8 +82,12 @@ you saved (with its enchant) goes on.
 - It never empties a hand: a form saved with nothing in the off hand leaves
   whatever is there, unless the main hand is a two-hander.
 - If a saved weapon is not in your bags, it says so in chat and puts on the rest.
-- If you are holding an item on the cursor, or the game is still finishing a
-  swap, it waits half a second and tries again, for up to five seconds.
+- It puts on one hand at a time, main hand first, and checks each went on
+  before the next. The game sometimes refuses a swap, mid-cast or in the instant
+  after another, so a weapon that did not go on is tried again a quarter of a
+  second later, for up to ten seconds.
+- While you are casting (mounting from cat form, say), or holding an item on
+  the cursor, it waits, and swaps once you are done.
 - Shifting again before it is done is fine: the newest form wins.
 - It waits that tenth of a second because a druid going from bear to cat leaves bear
   first, and the game reports no form for a moment. Swapping then would put the

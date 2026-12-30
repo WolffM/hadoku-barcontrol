@@ -11,6 +11,9 @@ What changed for players, newest first. The full guide is at
   Stance and a sword and shield for Defensive Stance.
 - A form's weapons go on a tenth of a second after the change of form, so a druid
   going from bear to cat is no longer knocked into caster form on the way.
+- A form's weapons are checked after each swap and tried again until they are
+  on, one hand at a time, and wait while you cast: mounting from cat form now
+  puts your caster weapons on once you are mounted.
 - The rows under **One form in particular** now show each form's page and
   weapons side by side.
 

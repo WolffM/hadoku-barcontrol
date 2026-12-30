@@ -42,6 +42,7 @@ local weaponsHeld        -- swap the weapons once combat ends
 local equipBlocked       -- this client refuses weapon swaps in combat
 local warnedEquip
 local swapTurn = 0       -- bumped by each change of form; a retry of an older one stops
+local missingSaid        -- the turn whose missing weapons were said
 
 local function say(message)
     print(PREFIX .. message)
@@ -99,13 +100,16 @@ ns.FormName = formName
 -- No ranged slot: a bow saved with a form would come back after an upgrade.
 local WEAPON_SLOTS = { INVSLOT_MAINHAND or 16, INVSLOT_OFFHAND or 17 }
 ns.WEAPON_SLOTS = WEAPON_SLOTS
-local RETRY_SECONDS = 0.5
+-- A swap is checked on the next pass and tried again until it took: the game
+-- refuses one mid-cast (a mount) or in the instant after another ("You can't do
+-- that right now"), as the trace showed on 2026-12-29. 40 passes is 10 seconds.
+local RETRY_SECONDS = 0.25
 -- A druid going from bear to cat leaves bear first: the game reports no form
 -- for a moment. Swapping then put the no-form weapons on mid-shift and left the
 -- druid in caster form, so the swap waits for the form to settle, and is for
 -- the form held by then.
 local SETTLE_SECONDS = 0.1  -- the user's choice, 2026-12-29
-local RETRIES = 10
+local RETRIES = 40
 
 local function itemID(link)
     return link and tonumber(link:match("item:(%d+)"))
@@ -218,9 +222,15 @@ local function equipSlot(slot, link)
     trace(("slot %d: %s -> %d from %s, picked %s, fits %s, left in hand %s"):format(slot,
         tostring(now), id, bag and ("bag " .. bag .. "/" .. bagSlot) or ("slot " .. fromSlot),
         tostring(picked), tostring(fits), tostring(left)))
-    return "done"
+    return "tried"
 end
 
+local function busy()
+    return UnitCastingInfo("player") or UnitChannelInfo("player")
+end
+
+-- One pass: the first slot not yet right is tried, and the pass after checks
+-- it took before going on to the next, main hand first.
 local function equipWeapons(turn, tries)
     if turn ~= swapTurn then
         return
@@ -237,10 +247,13 @@ local function equipWeapons(turn, tries)
         return
     end
     -- An item the player is holding is theirs: never drop it to swap.
-    local wait = CursorHasItem()
-    trace(("swap: form %d, try %d%s"):format(form, tries, wait and ", cursor busy" or ""))
+    local cursor, casting = CursorHasItem(), busy()
+    local again = cursor or casting
+    trace(("swap: form %d, try %d%s%s%s%s"):format(form, tries,
+        cursor and ", cursor busy" or "", casting and ", casting" or "",
+        InCombatLockdown() and ", in combat" or "", IsMounted() and ", mounted" or ""))
     local missing = {}
-    if not wait then
+    if not again then
         for _, slot in ipairs(WEAPON_SLOTS) do
             local link = set[slot]
             if link then
@@ -248,9 +261,8 @@ local function equipWeapons(turn, tries)
                 if weaponsHeld then
                     return
                 end
-                -- The main hand first: a shield waits for the two-hander to go.
-                if result == "wait" then
-                    wait = true
+                if result == "wait" or result == "tried" then
+                    again = true
                     break
                 end
                 if result == "missing" then
@@ -259,12 +271,17 @@ local function equipWeapons(turn, tries)
             end
         end
     end
-    if wait and tries < RETRIES then
-        C_Timer.After(RETRY_SECONDS, function()
-            equipWeapons(turn, tries + 1)
-        end)
+    if again then
+        if tries < RETRIES then
+            C_Timer.After(RETRY_SECONDS, function()
+                equipWeapons(turn, tries + 1)
+            end)
+        else
+            trace("swap: given up")
+        end
     end
-    if #missing > 0 and tries == 0 then
+    if #missing > 0 and missingSaid ~= turn then
+        missingSaid = turn
         say("not in your bags: " .. table.concat(missing, ", ") .. ".")
     end
 end
@@ -382,6 +399,11 @@ function handlers.ADDON_ACTION_BLOCKED(name, func)
         return
     end
     if equipping then
+        trace(("blocked: %s%s"):format(tostring(func), InCombatLockdown() and ", in combat" or ""))
+        -- Out of combat a refusal is for the moment only: tried again next pass.
+        if not InCombatLockdown() then
+            return
+        end
         equipBlocked = true
         weaponsHeld = true
         if not warnedEquip then

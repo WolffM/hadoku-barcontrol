@@ -9,8 +9,16 @@ local sword = game.item(19019, "Thunderfury")
 local shield = game.item(12602, "Draconian Deflector")
 state.twoHanded[reaper] = true
 
--- A change of form, and the half second the swap waits for it to settle.
+-- A change of form, and every pass of the swap after it: a slot a pass, each
+-- checked by the next.
 local function shift(form)
+    state.form = form
+    fire("UPDATE_SHAPESHIFT_FORM")
+    game.settle()
+end
+
+-- A change of form and its first pass only, to see what waits.
+local function step(form)
     state.form = form
     fire("UPDATE_SHAPESHIFT_FORM")
     game.runTimers()
@@ -81,8 +89,7 @@ shift(1)
 gear(reaper, nil, sword, shield)
 fire("UPDATE_SHAPESHIFT_FORM")
 state.form = 2
-game.runTimers()
-game.runTimers()
+game.settle()
 check("a form seen only after its event still swaps",
     state.equipped[16] == sword and state.equipped[17] == shield)
 local traced = table.concat(BarControlDB.trace, "\n")
@@ -100,39 +107,68 @@ check("no change of form, no swap", state.equipped[16] == reaper)
 shift(1)
 gear(reaper, nil, sword, shield)
 state.locked[sword] = true
-shift(2)
+step(2)
 check("a locked sword is not taken yet", state.equipped[16] == reaper)
 check("a retry is set, the shield waiting with it", #state.timers == 1 and state.equipped[17] == nil)
 state.locked[sword] = nil
-game.runTimers()
+game.settle()
 check("the retry puts both on", state.equipped[16] == sword and state.equipped[17] == shield)
 
 -- A retry for a form already left does nothing.
 shift(1)
 gear(reaper, nil, sword, shield)
 state.locked[sword] = true
-shift(2)
-shift(3)
+step(2)
+step(3)
 state.locked[sword] = nil
-game.runTimers()
+game.settle()
 check("a retry for a form left behind stops", state.equipped[16] == reaper and #state.timers == 0)
 
 -- An item the player is holding is never dropped for a swap.
 state.cursor = { link = "held", bag = 1, slot = 1 }
-shift(2)
+step(2)
 check("holding something: no swap", state.equipped[16] == reaper and state.cursor.link == "held")
 state.cursor = nil
-game.runTimers()
+game.settle()
 check("once let go, the retry swaps", state.equipped[16] == sword)
 
--- Retries end: ten, then it gives up.
+-- Retries end: 40 passes, ten seconds, then it gives up.
 shift(1)
 gear(reaper, nil, sword, shield)
 state.locked[sword] = true
-shift(2)
-for _ = 1, 12 do game.runTimers() end
-check("a lock that never clears is given up", #state.timers == 0 and state.equipped[16] == reaper)
+step(2)
+for _ = 1, 39 do game.runTimers() end
+check("39 retries in, it still tries", #state.timers == 1)
+game.settle()
+check("a lock that never clears is given up", #state.timers == 0 and state.equipped[16] == reaper
+    and BarControlDB.trace[#BarControlDB.trace]:find("given up") ~= nil)
 state.locked[sword] = nil
+
+-- Mid-cast (mounting from cat form): nothing is tried until the cast ends.
+shift(1)
+gear(reaper, nil, sword, shield)
+state.casting = true
+step(2)
+for _ = 1, 5 do game.runTimers() end
+check("nothing is tried while casting", state.equipped[16] == reaper and state.cursor == nil
+    and BarControlDB.trace[#BarControlDB.trace]:find("casting") ~= nil)
+state.casting = false
+game.settle()
+check("the swap follows the cast", state.equipped[16] == sword and state.equipped[17] == shield)
+
+-- Refused out of combat (the game, mid-mount, on 2026-12-29): tried again, and
+-- not taken for a client that blocks swaps in combat.
+shift(1)
+gear(reaper, nil, sword, shield)
+state.refuseEquip = true
+step(2)
+check("a refusal puts the weapon back", state.equipped[16] == reaper and state.cursor == nil
+    and bagsHold(sword))
+check("it is traced", table.concat(BarControlDB.trace, "\n"):find("blocked: PickupInventoryItem") ~= nil)
+check("and not said as a combat block", game.printedMatching("blocks weapon swaps") == 0)
+state.refuseEquip = false
+game.settle()
+check("the next pass takes", state.equipped[16] == sword and state.equipped[17] == shield)
 
 -- Not in the bags at all: said once per change of form.
 shift(1)
@@ -176,6 +212,7 @@ check("not tried again in combat", game.printedMatching("blocks weapon swaps") =
     and state.equipped[16] == reaper)
 state.combat = false
 fire("PLAYER_REGEN_ENABLED")
+game.settle()
 check("the form's weapons go on when combat ends",
     state.equipped[16] == sword and state.equipped[17] == shield)
 state.protectedEquip = false
