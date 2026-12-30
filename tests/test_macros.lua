@@ -75,7 +75,7 @@ check("Enrage and Growl get bear's", state.macros[5].body:find(bear, 1, true)
     and state.macros[6].body:find(bear, 1, true))
 check("a character macro is found too", state.macros[11].body == bear .. "\n/cast Dire Bear Form")
 check("a macro that casts no form and no caster spell is left", state.macros[7].body == before[7])
-local caster = "/equipslot [form] 16 The Lobotomizer\n/equipslot [form] 17 Lei of the Lifegiver\n"
+local caster = "/equipslot [] 16 The Lobotomizer\n/equipslot [] 17 Lei of the Lifegiver\n"
 check("Entangling Roots takes the druid out of forms: the macro is for no form",
     state.macros[4].body == "#showtooltip\n" .. caster
         .. "/cast [target=mouseover,harm,nodead][harm,nodead] Entangling Roots")
@@ -94,7 +94,7 @@ check("a reload edits nothing more", state.edits == edits)
 -- Set by hand to no form, the same lines.
 slash("macro rejuv 0")
 check("a macro set to no form gets its weapons when leaving any form", state.macros[8].body ==
-    "#showtooltip\n/equipslot [form] 16 The Lobotomizer\n/equipslot [form] 17 Lei of the Lifegiver\n"
+    "#showtooltip\n/equipslot [] 16 The Lobotomizer\n/equipslot [] 17 Lei of the Lifegiver\n"
     .. "/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation")
 check("and is kept by name", BarControlDB.macros.Rejuv == 0)
 
@@ -175,7 +175,7 @@ check("a damage spell's macro shows damage spells as found",
     game.selected(rows.Engtangle.dropdown) == "Found: Damage spells")
 game.choose(rows.Pounce.dropdown, "No form")
 check("choosing a form there rewrites the macro", BarControlDB.macros.Pounce == 0
-    and state.macros[7].body:find("/equipslot [form] 16 The Lobotomizer", 1, true) ~= nil)
+    and state.macros[7].body:find("/equipslot [] 16 The Lobotomizer", 1, true) ~= nil)
 game.choose(rows.Pounce.dropdown, "Found: Leave alone")
 check("and found again leaves it clean", state.macros[7].body == before[7])
 
@@ -255,6 +255,25 @@ slash("makemacros")
 check("not in combat", game.printedMatching("cannot be made in combat") == 1)
 state.combat = false
 
+-- Changing form fires UPDATE_SHAPESHIFT_FORMS: the keys are bound again only
+-- if something changed, never while a form key may be held.
+local clears = state.clears
+fire("UPDATE_SHAPESHIFT_FORMS")
+fire("UPDATE_SHAPESHIFT_FORMS")
+check("unchanged keys are not bound again", state.clears == clears and state.overrides.F3 == "BarControlForm3")
+state.overrideHides = true
+fire("UPDATE_SHAPESHIFT_FORMS")
+check("nor when the client reads a held key as unbound", state.clears == clears
+    and state.overrides.F3 == "BarControlForm3")
+state.overrideHides = false
+gear(claws, nil)
+slash("weapons 1")
+check("a change of weapons binds them again", state.clears == clears + 1
+    and game.keyMacro("F1"):find("Gargoyle", 1, true) ~= nil)
+check("and is traced", table.concat(BarControlDB.trace, "\n"):find("keys bound: F1 Dire Bear Form") ~= nil)
+gear(force, nil)
+slash("weapons 1")
+
 -- In combat neither macros nor keys may change: held until it ends.
 state.combat = true
 gear(claws, nil)
@@ -275,7 +294,7 @@ check("and a macro set by hand is cleaned too", state.macros[8].body == before[8
     and state.macros[4].body == before[4])
 
 -- A druid with Moonkin Form: Moonfire can be cast in it, so its macro swaps to
--- no form's weapons from the other forms only. Barkskin leaves no form.
+-- no form's weapons everywhere but there. Barkskin leaves no form.
 state.forms = 5
 state.formNames[5], state.formSpells[5] = "Moonkin Form", 24858
 state.macros = {
@@ -285,10 +304,15 @@ state.macros = {
 state.characterMacros = 0
 gear(lobotomizer, lei)
 slash("weapons 0")
-check("a spell castable in moonkin form swaps from the others only",
-    state.macros[1].body == "/equipslot [form:1/2/3/4] 16 The Lobotomizer\n"
-        .. "/equipslot [form:1/2/3/4] 17 Lei of the Lifegiver\n/cast Moonfire")
+check("a spell castable in moonkin form swaps everywhere but there",
+    state.macros[1].body == "/equipslot [noform:5] 16 The Lobotomizer\n"
+        .. "/equipslot [noform:5] 17 Lei of the Lifegiver\n/cast Moonfire")
 check("a spell castable in every form is left", state.macros[2].body == "/cast Barkskin")
+-- Lines an older version wrote ([form], [form:1/2/3/4]) are replaced, not kept.
+state.macros[1].body = "/equipslot [form:1/2/3/4] 16 The Lobotomizer\n/equipslot [form] 17 Lei of the Lifegiver\n/cast Moonfire"
+fire("UPDATE_MACROS")
+check("an older version's lines are rewritten", state.macros[1].body == "/equipslot [noform:5] 16 The Lobotomizer\n"
+    .. "/equipslot [noform:5] 17 Lei of the Lifegiver\n/cast Moonfire")
 slash("weapons 0 off")
 check("and its lines come out like the rest", state.macros[1].body == "/cast Moonfire")
 

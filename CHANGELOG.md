@@ -27,6 +27,10 @@ What changed for players, newest first. The full guide is at
   heal the healing ones, found from the game's spell data.
 - `/bc makemacros` makes macros for the human-form spells you have none for yet,
   and puts them on your bars in place of the spell.
+- Entering a form no longer lags or says "That ability isn't ready yet": the form
+  keys were bound anew on every change of form.
+- Macros of human-form spells swap from caster form too, if a form's weapon is
+  still on, and never in a form the spell can be cast in.
 - The rows under **One form in particular** now show each form's page and
   weapons side by side.
 

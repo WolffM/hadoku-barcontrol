@@ -103,7 +103,15 @@ This file is what an agent needs that those do not say.
   three deep (Starfall). Their sets' lines are `/equipslot [] …`: `[]` is the
   marker that they are Bar Control's, an empty condition being always true.
   `/bc makemacros` changes the player's bars (`PlaceAction`), so it runs only when
-  typed; checked against the stub only.
+  typed; seen working on 2026-12-29 (15 macros made). No form's lines are `[]`, any
+  time, or `[noform:…]` for the forms the spell can be cast in: the user, the same
+  day, "it should work even if not coming from a form".
+- **The form keys are bound again only on a change** (`SetKeys`, a signature of
+  forms, keys and macro text). `UPDATE_SHAPESHIFT_FORMS` fires on changing form; binding
+  then, while F3 was held, sent its key-up to the new binding and cast Cat Form twice:
+  the user saw "That ability isn't ready yet" and lag entering cat form (2026-12-29;
+  the mechanism is inferred, not traced). A key Bar Control holds may read as unbound
+  through `GetBindingKey`; the last keys bound are kept then.
 - **The settings canvas is about 680 by 569** (`Blizzard_SettingsPanel.xml`: 920 by
   724, its list 199 wide). A druid's page fills about 550 of it; a new section of
   rows will not fit without a scroll frame, which is why a form's weapons share

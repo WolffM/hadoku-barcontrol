@@ -195,13 +195,22 @@ return function(root)
         state.cursor = state.actions[slot] and { action = state.actions[slot] } or nil
         state.actions[slot] = held and held.macro and { "macro", held.macro } or nil
     end
-    function GetBindingKey(command) return unpack(state.bindings[command] or {}) end
+    -- state.overrideHides: a key Bar Control overrides reads as unbound, in
+    -- case the client answers so.
+    function GetBindingKey(command)
+        local keys = {}
+        for _, key in ipairs(state.bindings[command] or {}) do
+            if not (state.overrideHides and state.overrides[key]) then keys[#keys + 1] = key end
+        end
+        return unpack(keys)
+    end
     function SetOverrideBindingClick(_, _, key, button)
         if state.combat then error("SetOverrideBindingClick in combat") end
         state.overrides[key] = button
     end
     function ClearOverrideBindings()
         if state.combat then error("ClearOverrideBindings in combat") end
+        state.clears = (state.clears or 0) + 1
         state.overrides = {}
     end
     function game.body(name)

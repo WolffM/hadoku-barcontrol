@@ -329,7 +329,8 @@ end
 
 local MACRO_CHARS = 255
 -- Only lines of this shape are Bar Control's, rewritten or removed: "[]" (any
--- time, for damage and healing spells), "[form]", "[noform:3]", "[form:1/3]".
+-- time), "[noform:3]" (entering form 3, or a spell kept in it), "[form:3]" (a
+-- form key leaving form 3), and "[form]", "[form:1/3]" as older versions wrote.
 local MANAGED = "^/equipslot %[[nof:%d/rm]*%] 1[67] "
 -- The two sets for casting spells, beside the forms' numbers.
 local SPELL_SETS = { damage = "Damage spells", healing = "Healing spells" }
@@ -337,9 +338,9 @@ local SPELL_SET_ORDER = { "damage", "healing" }
 ns.SPELL_SETS, ns.SPELL_SET_ORDER = SPELL_SETS, SPELL_SET_ORDER
 local macrosHeld, keysHeld
 
--- "[noform:3]" enters form 3; "[form]" leaves any form, for no form.
+-- "[noform:3]" enters form 3; no form's are "[]", any time.
 local function condition(form)
-    return form == 0 and "[form]" or ("[noform:%d]"):format(form)
+    return form == 0 and "[]" or ("[noform:%d]"):format(form)
 end
 
 local function equipLines(cond, set)
@@ -420,26 +421,20 @@ local function hasBit(mask, bit)
     return math.floor(mask / bit) % 2 == 1
 end
 
--- When no form's weapons go on: in the forms the spell takes the druid out of
--- ("[form:1/3]"), or any form ("[form]"); nil if it leaves none of them.
+-- When no form's weapons go on: always ("[]"), as putting on what is on does
+-- nothing, and a caster may have a form's weapons still on (the user, 2026-12-29:
+-- "it should work even if not coming from a form"); but not in a form the spell
+-- can be cast in ("[noform:1/3]": Faerie Fire in cat and bear), which it keeps.
 local function leaveCondition(mask)
-    if not mask or mask == 0 then
-        return "[form]"
-    end
-    local left, all = {}, true
+    local kept = {}
     for index = 1, GetNumShapeshiftForms() do
         local _, _, _, spellID = GetShapeshiftFormInfo(index)
         local bit = ns.FORM_BITS[spellID]
-        if bit and hasBit(mask, bit) then
-            all = false
-        else
-            left[#left + 1] = index
+        if mask and bit and hasBit(mask, bit) then
+            kept[#kept + 1] = index
         end
     end
-    if all then
-        return "[form]"
-    end
-    return #left > 0 and ("[form:" .. table.concat(left, "/") .. "]") or nil
+    return #kept > 0 and ("[noform:" .. table.concat(kept, "/") .. "]") or "[]"
 end
 
 -- The form a macro is for, and whether that was found ("found") or set.
@@ -679,7 +674,8 @@ function ns.MakeMacros()
     end
 end
 
-local keyOwner, keysApplied
+local keyOwner, keysApplied, keysSignature
+local keysBound = {}     -- [form] = the keys last bound to its button
 local formButtons = {}
 
 local function anyWeapons()
@@ -708,13 +704,33 @@ function ns.SetKeys()
         return
     end
     keysHeld = nil
-    keyOwner = keyOwner or CreateFrame("Frame")
-    ClearOverrideBindings(keyOwner)
-    keysApplied = {}
-    if not anyWeapons() then
+    -- What the keys should do: each form's macro and keys.
+    local plan, parts = {}, {}
+    if anyWeapons() then
+        for index = 1, GetNumShapeshiftForms() do
+            local keys = { GetBindingKey("SHAPESHIFTBUTTON" .. index) }
+            -- A key Bar Control holds may read as unbound: keep the last.
+            if #keys == 0 and keysBound[index] then
+                keys = keysBound[index]
+            end
+            local text = ns.KeyMacro(index)
+            plan[index] = { keys = keys, text = text }
+            parts[#parts + 1] = index .. "|" .. table.concat(keys, ",") .. "|" .. text
+        end
+    end
+    -- Bound again only on a change: rebinding while a form key is held sent
+    -- its key-up to the new binding, casting the form a second time ("That
+    -- ability isn't ready yet", the user, 2026-12-29), and every addon
+    -- watching bindings refreshes.
+    local signature = table.concat(parts, "\n")
+    if signature == keysSignature then
         return
     end
-    for index = 1, GetNumShapeshiftForms() do
+    keysSignature = signature
+    keyOwner = keyOwner or CreateFrame("Frame")
+    ClearOverrideBindings(keyOwner)
+    keysApplied, keysBound = {}, {}
+    for index, form in pairs(plan) do
         local button = formButtons[index]
         if not button then
             button = CreateFrame("Button", "BarControlForm" .. index, UIParent,
@@ -723,12 +739,15 @@ function ns.SetKeys()
             button:SetAttribute("type", "macro")
             formButtons[index] = button
         end
-        button:SetAttribute("macrotext", ns.KeyMacro(index))
-        for _, key in ipairs({ GetBindingKey("SHAPESHIFTBUTTON" .. index) }) do
+        button:SetAttribute("macrotext", form.text)
+        keysBound[index] = form.keys
+        for _, key in ipairs(form.keys) do
             SetOverrideBindingClick(keyOwner, false, key, "BarControlForm" .. index, "LeftButton")
             keysApplied[#keysApplied + 1] = key .. " " .. formName(index)
         end
     end
+    table.sort(keysApplied)
+    trace("keys bound: " .. (#keysApplied > 0 and table.concat(keysApplied, ", ") or "none"))
 end
 
 -- "Cat Form (found)", "No form", "Leave alone", "Weapons kept out".
