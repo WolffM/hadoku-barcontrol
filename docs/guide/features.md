@@ -135,6 +135,10 @@ itself too. The game's own spell tables say which spells those are. It gets
 weapon still on, they put no form's back. A spell you can still cast in one of
 your forms (Faerie Fire in cat and bear) gets `[noform:1/3]`, so it never swaps
 there, and a spell castable in every form (Barkskin) leaves the macro alone.
+A bare `#showtooltip` would then show the weapon, so it names the spell cast:
+`#showtooltip Rejuvenation`, or for a macro of two spells their conditions
+(`#showtooltip [combat] Rebirth; Revive`), without the target's if all would not
+fit in 255 characters.
 Any other macro you can set to a form yourself.
 
 **Weapons for damage and for healing.** At the top of the Macros page, **Damage

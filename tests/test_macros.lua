@@ -77,10 +77,10 @@ check("a character macro is found too", state.macros[11].body == bear .. "\n/cas
 check("a macro that casts no form and no caster spell is left", state.macros[7].body == before[7])
 local caster = "/equipslot [] 16 The Lobotomizer\n/equipslot [] 17 Lei of the Lifegiver\n"
 check("Entangling Roots takes the druid out of forms: the macro is for no form",
-    state.macros[4].body == "#showtooltip\n" .. caster
+    state.macros[4].body == "#showtooltip Entangling Roots\n" .. caster
         .. "/cast [target=mouseover,harm,nodead][harm,nodead] Entangling Roots")
 -- Rejuvenation can be cast in Tree of Life only, a form this druid lacks.
-check("so is Rejuvenation's", state.macros[8].body == "#showtooltip\n" .. caster
+check("so is Rejuvenation's", state.macros[8].body == "#showtooltip Rejuvenation\n" .. caster
     .. "/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation")
 check("another character's macro keeps its lines", state.macros[10].body == before[10])
 check("the change is said", game.printedMatching("weapons updated in") >= 1)
@@ -91,10 +91,28 @@ fire("PLAYER_ENTERING_WORLD")
 fire("UPDATE_MACROS")
 check("a reload edits nothing more", state.edits == edits)
 
+-- A bare #showtooltip would show the first weapon now: it names the spell. Two
+-- spells by condition keep them, as #showtooltip takes /cast's conditions.
+state.spellIDs.Rebirth = 20484
+state.macros[12] = macro("Revive", "#showtooltip\n/cast [combat,@mouseover,help,dead][combat] Rebirth; [target=mouseover,help,dead][] Revive")
+state.macros[13] = macro("Longer", "#showtooltip\n/cast [combat,@mouseover,help,dead,nochanneling,nomounted][combat,nomounted] Rebirth;"
+    .. " [target=mouseover,help,dead,nomounted][nomounted] Revive\n/say " .. ("x"):rep(10))
+state.characterMacros = state.characterMacros + 2
+fire("UPDATE_MACROS")
+-- The user's Revive: all its conditions would pass 255 characters (259).
+check("a macro of two spells keeps their conditions in its tooltip, the target's left out to fit",
+    state.macros[12].body == "#showtooltip [combat] Rebirth; Revive\n" .. caster
+    .. "/cast [combat,@mouseover,help,dead][combat] Rebirth; [target=mouseover,help,dead][] Revive")
+check("without room for them, it names the first", state.macros[13].body:find("^#showtooltip Rebirth\n") ~= nil
+    and #state.macros[13].body <= 255)
+table.remove(state.macros, 13)
+table.remove(state.macros, 12)
+state.characterMacros = state.characterMacros - 2
+
 -- Set by hand to no form, the same lines.
 slash("macro rejuv 0")
 check("a macro set to no form gets its weapons when leaving any form", state.macros[8].body ==
-    "#showtooltip\n/equipslot [] 16 The Lobotomizer\n/equipslot [] 17 Lei of the Lifegiver\n"
+    "#showtooltip Rejuvenation\n/equipslot [] 16 The Lobotomizer\n/equipslot [] 17 Lei of the Lifegiver\n"
     .. "/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation")
 check("and is kept by name", BarControlDB.macros.Rejuv == 0)
 
@@ -122,7 +140,8 @@ check("auto finds its form again", state.macros[6].body:find(bear, 1, true) ~= n
 slash("macro pounce 0")
 check("a macro set by hand to no form gets the lines", state.macros[7].body:find(caster, 1, true) ~= nil)
 slash("macro pounce auto")
-check("set back to auto, a macro that casts no form is left clean", state.macros[7].body == before[7])
+check("set back to auto, a macro that casts no form is left clean, its tooltip named",
+    state.macros[7].body == "#showtooltip [stealth] Pounce; Claw\n/cast [stealth] Pounce; Claw")
 slash("macro nosuch 1")
 check("an unknown macro is refused", game.printedMatching("usage: /bc macro") == 1)
 
@@ -177,7 +196,7 @@ game.choose(rows.Pounce.dropdown, "No form")
 check("choosing a form there rewrites the macro", BarControlDB.macros.Pounce == 0
     and state.macros[7].body:find("/equipslot [] 16 The Lobotomizer", 1, true) ~= nil)
 game.choose(rows.Pounce.dropdown, "Found: Leave alone")
-check("and found again leaves it clean", state.macros[7].body == before[7])
+check("and found again leaves it clean", not state.macros[7].body:find("/equipslot", 1, true))
 
 -- Weapons of their own for damage and for healing spells: those go on at any
 -- time, from no form too, where the other set may be on.
@@ -188,12 +207,12 @@ gear(staff, nil)
 slash("weapons damage")
 gear(mace, nil)
 slash("weapons healing")
-check("Entangling Roots gets the damage set, any time", state.macros[4].body == "#showtooltip\n"
+check("Entangling Roots gets the damage set, any time", state.macros[4].body == "#showtooltip Entangling Roots\n"
     .. "/equipslot [] 16 Trindlehaven Staff\n"
     .. "/cast [target=mouseover,harm,nodead][harm,nodead] Entangling Roots")
 check("Rejuvenation, set by hand to no form, keeps no form's", state.macros[8].body:find(caster, 1, true) ~= nil)
 slash("macro rejuv healing")
-check("set to healing spells, it gets the healing set", state.macros[8].body == "#showtooltip\n"
+check("set to healing spells, it gets the healing set", state.macros[8].body == "#showtooltip Rejuvenation\n"
     .. "/equipslot [] 16 Staff of Metanoia\n"
     .. "/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation")
 slash("macro rejuv auto")
@@ -229,7 +248,7 @@ check("a macro for each human-form spell known without one", made.Wrath and made
 check("none for a spell a macro casts already, nor a cat ability",
     made["Entangling Roots"] == nil and made.Claw == nil)
 check("each casts its spell, with the lines of what it is for", made.Wrath.body ==
-    "#showtooltip\n" .. caster .. "/cast Wrath")
+    "#showtooltip Wrath\n" .. caster .. "/cast Wrath")
 check("the spell's buttons, on every bar, take the macro", state.actions[1][1] == "macro"
     and state.actions[30][1] == "macro" and state.actions[5][1] == "macro"
     and GetMacroInfo(state.actions[1][2]) == "Wrath" and GetMacroInfo(state.actions[5][2]) == "Moonfire")
@@ -290,8 +309,9 @@ check("reset gives the keys back", next(state.overrides) == nil)
 check("reset takes the lines out", state.macros[1].body == before[1]
     and state.macros[2].body == before[2] and state.macros[11].body == before[11])
 check("but leaves another character's", state.macros[10].body == before[10])
-check("and a macro set by hand is cleaned too", state.macros[8].body == before[8]
-    and state.macros[4].body == before[4])
+check("and a macro set by hand is cleaned too", state.macros[8].body ==
+    "#showtooltip Rejuvenation\n/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation"
+    and state.macros[4].body == "#showtooltip Entangling Roots\n/cast [target=mouseover,harm,nodead][harm,nodead] Entangling Roots")
 
 -- A druid with Moonkin Form: Moonfire can be cast in it, so its macro swaps to
 -- no form's weapons everywhere but there. Barkskin leaves no form.

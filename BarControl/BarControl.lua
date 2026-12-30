@@ -450,6 +450,68 @@ function ns.MacroForm(name, body)
     return form, "found"
 end
 
+-- The options of a condition that are about the target, left out of a short
+-- tooltip: it shows the spell, whoever it would land on.
+local TARGET_OPTIONS = { help = true, harm = true, dead = true, nodead = true, exists = true,
+    noexists = true }
+
+-- A cast line's arguments without the target's conditions:
+-- "[combat,@mouseover,help,dead][combat] Rebirth; [target=mouseover,help,dead][] Revive"
+-- is "[combat] Rebirth; Revive".
+local function shortArgs(args)
+    local clauses = {}
+    for clause in (args .. ";"):gmatch("([^;]*);") do
+        local groups, always, seen = {}, false, {}
+        for group in clause:gmatch("%b[]") do
+            local kept = {}
+            for option in group:sub(2, -2):gmatch("[^,]+") do
+                option = option:gsub("^%s+", ""):gsub("%s+$", "")
+                if not (option:find("^@") or option:find("^target=") or TARGET_OPTIONS[option]) then
+                    kept[#kept + 1] = option
+                end
+            end
+            if #kept == 0 then
+                always = true
+            else
+                local text = "[" .. table.concat(kept, ",") .. "]"
+                if not seen[text] then
+                    seen[text] = true
+                    groups[#groups + 1] = text
+                end
+            end
+        end
+        local spell = clause:gsub("%b[]", ""):gsub("^%s*", ""):gsub("%s+$", "")
+        if spell ~= "" then
+            clauses[#clauses + 1] = (always or #groups == 0) and spell or (table.concat(groups) .. " " .. spell)
+        end
+    end
+    return table.concat(clauses, "; ")
+end
+
+-- "#showtooltip Wrath" for a line casting one spell; with its conditions for
+-- one casting more, as #showtooltip takes them ("[combat] Rebirth; Revive"),
+-- the target's left out if all would not fit the macro (rest: its size but
+-- this line), else the first spell.
+local function tooltipFor(cast, rest)
+    local names = castNames(cast)
+    local args = cast:match("^/cast%s+(.*)") or cast:match("^/use%s+(.*)")
+    if not names[1] or not args then
+        return "#showtooltip"
+    end
+    local one = true
+    for _, name in ipairs(names) do
+        one = one and name == names[1]
+    end
+    if not one then
+        for _, text in ipairs({ args, shortArgs(args) }) do
+            if rest + #("#showtooltip " .. text) <= MACRO_CHARS then
+                return "#showtooltip " .. text
+            end
+        end
+    end
+    return "#showtooltip " .. names[1]
+end
+
 -- The body with Bar Control's lines for form (nil: none) in place of the old.
 -- They go before the line that casts the form, else before the first /cast.
 function ns.MacroBody(body, form)
@@ -489,6 +551,12 @@ function ns.MacroBody(body, form)
         at = at or #kept + 1
         for offset, line in ipairs(add) do
             table.insert(kept, at + offset - 1, line)
+        end
+        -- A bare #showtooltip shows what the macro uses first, now a weapon:
+        -- it names what the cast line casts instead.
+        local cast = kept[at + #add]
+        if kept[1] and kept[1]:find("^#showtooltip%s*$") and cast then
+            kept[1] = tooltipFor(cast, #table.concat(kept, "\n") - #kept[1])
         end
     end
     return table.concat(kept, "\n")
@@ -633,7 +701,7 @@ function ns.MakeMacros()
     for _, spell in ipairs(spells) do
         local name = spell:sub(1, MACRO_NAME_CHARS)
         if #made < room and not characterMacro(name) then
-            local index = CreateMacro(name, 134400, "#showtooltip\n/cast " .. spell, true)
+            local index = CreateMacro(name, 134400, "#showtooltip " .. spell .. "\n/cast " .. spell, true)
             trace(("makemacros: made %s at %s"):format(name, tostring(index)))
             made[#made + 1] = { name = name, spell = spell }
         else
