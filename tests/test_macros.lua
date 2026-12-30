@@ -234,6 +234,8 @@ check("the spell's buttons, on every bar, take the macro", state.actions[1][1] =
     and state.actions[30][1] == "macro" and state.actions[5][1] == "macro"
     and GetMacroInfo(state.actions[1][2]) == "Wrath" and GetMacroInfo(state.actions[5][2]) == "Moonfire")
 check("other buttons are left, and nothing is left in hand", state.actions[2][2] == 1082 and state.cursor == nil)
+check("the trace says what it found and did",
+    table.concat(BarControlDB.trace, "\n"):find("makemacros: slot 30 Wrath %-> macro") ~= nil)
 check("it says what it made", game.printedMatching("made 4 macros: Healing Touch, Moonfire, Teleport: Moonglade, Wrath; 3 buttons") == 1)
 slash("makemacros")
 check("a second time there is nothing to make", game.printedMatching("every human%-form spell you know has a macro already") == 1)

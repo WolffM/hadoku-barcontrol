@@ -628,11 +628,18 @@ function ns.MakeMacros()
     table.sort(spells)
     local _, character = GetNumMacros()
     local room = Constants.MacroConsts.MAX_CHARACTER_MACROS - character
+    local known = 0
+    for id in pairs(ns.CASTER_SPELLS) do
+        if C_SpellBook.IsSpellKnown(id) then known = known + 1 end
+    end
+    trace(("makemacros: %d human-form spell ids known, without a macro: %s; room %d"):format(
+        known, #spells > 0 and table.concat(spells, ", ") or "none", room))
     local made, left = {}, {}
     for _, spell in ipairs(spells) do
         local name = spell:sub(1, MACRO_NAME_CHARS)
         if #made < room and not characterMacro(name) then
-            CreateMacro(name, 134400, "#showtooltip\n/cast " .. spell, true)
+            local index = CreateMacro(name, 134400, "#showtooltip\n/cast " .. spell, true)
+            trace(("makemacros: made %s at %s"):format(name, tostring(index)))
             made[#made + 1] = { name = name, spell = spell }
         else
             left[#left + 1] = spell
@@ -649,6 +656,8 @@ function ns.MakeMacros()
                 PlaceAction(slot)
                 ClearCursor()
                 placed = placed + 1
+                local now, nowID = GetActionInfo(slot)
+                trace(("makemacros: slot %d %s -> %s %s"):format(slot, macro.spell, tostring(now), tostring(nowID)))
             end
         end
     end
