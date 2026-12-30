@@ -1,5 +1,6 @@
 -- Bar Control's page under Options > AddOns: one dropdown per rule, and a row
--- per form with its page and the weapons it puts on.
+-- per form with its page and the weapons it puts on. Its Macros page has a
+-- dropdown per macro for the form it is for.
 local _, ns = ...
 
 local ROW_HEIGHT = 30
@@ -19,6 +20,7 @@ local CLEAR_WIDTH = 50
 local panel, category
 local formRows = {}
 local formsTop       -- y of the first form row
+local registerMacros -- the Macros page, below
 
 local function pageLabel(page)
     return "Page " .. page
@@ -104,7 +106,7 @@ local function formRow(index)
             row.showWeapons()
         end)
         row.clear = button(row, "Clear", CLEAR_X, CLEAR_WIDTH, function()
-            ns.db.weapons[index] = nil
+            ns.ClearWeapons(index)
             row.showWeapons()
         end)
         placeRow(row, formsTop + index * ROW_HEIGHT)
@@ -172,6 +174,101 @@ function ns.RegisterSettings()
 
     category = Settings.RegisterCanvasLayoutCategory(panel, "Bar Control")
     Settings.RegisterAddOnCategory(category)
+    registerMacros()
+end
+
+-- The Macros page ---------------------------------------------------------------
+
+local MACRO_DROPDOWN_X = 260
+local MACRO_DROPDOWN_WIDTH = 220
+local macroPanel, macroBody, macroKeys
+local macroRows = {}
+
+local function macroRow(index)
+    local row = macroRows[index]
+    if row then
+        return row
+    end
+    row = CreateFrame("Frame", nil, macroBody)
+    row:SetSize(MACRO_DROPDOWN_X + MACRO_DROPDOWN_WIDTH, ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
+    row.label = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    row.label:SetPoint("LEFT", LABEL_X, 0)
+    row.label:SetWidth(MACRO_DROPDOWN_X - LABEL_X - 8)
+    row.label:SetJustifyH("LEFT")
+    row.label:SetWordWrap(false)
+    row.build = function(_, root)
+        local name = row.macro
+        local function choice(label, value)
+            root:CreateRadio(label, function()
+                return ns.db.macros[name] == value
+            end, function()
+                ns.SetMacroForm(name, value)
+            end)
+        end
+        choice("Found: " .. ns.MacroFormText(row.state.found, "set"), nil)
+        choice("No form", 0)
+        for form = 1, GetNumShapeshiftForms() do
+            choice(ns.FormName(form), form)
+        end
+        choice("Keep weapons out", false)
+    end
+    row.dropdown = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
+    row.dropdown:SetWidth(MACRO_DROPDOWN_WIDTH)
+    row.dropdown:SetPoint("LEFT", MACRO_DROPDOWN_X, 0)
+    macroRows[index] = row
+    return row
+end
+
+local function refreshMacros()
+    local macros = ns.Macros()
+    for index, macro in ipairs(macros) do
+        local row = macroRow(index)
+        row.macro = macro.name
+        -- What it would be with nothing chosen: the form it casts, if any.
+        local saved = ns.db.macros[macro.name]
+        ns.db.macros[macro.name] = nil
+        row.state = { found = (ns.MacroForm(macro.name, macro.body)) }
+        ns.db.macros[macro.name] = saved
+        row.label:SetText(macro.name)
+        row.dropdown:SetupMenu(row.build)
+        row:Show()
+    end
+    for index = #macros + 1, #macroRows do
+        macroRows[index]:Hide()
+    end
+    macroBody:SetHeight(math.max(1, #macros * ROW_HEIGHT))
+    local keys = ns.KeysApplied()
+    macroKeys:SetText("Form keys: " .. (#keys > 0 and table.concat(keys, ", ")
+        or "the game's own (no form has weapons)"))
+end
+
+function registerMacros()
+    macroPanel = CreateFrame("Frame")
+    local title = macroPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
+    title:SetPoint("TOPLEFT", LABEL_X, -16)
+    title:SetText("Macros")
+    local intro = macroPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    intro:SetPoint("TOPLEFT", LABEL_X, -46)
+    intro:SetWidth(600)
+    intro:SetJustifyH("LEFT")
+    intro:SetText("Each macro gets the weapons of the form it is for, so it swaps them in combat"
+        .. " too. Rewritten at every login and /reload.")
+    macroKeys = macroPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    macroKeys:SetPoint("TOPLEFT", LABEL_X, -70)
+    macroKeys:SetWidth(600)
+    macroKeys:SetJustifyH("LEFT")
+
+    local scroll = CreateFrame("ScrollFrame", nil, macroPanel, "ScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 0, -92)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+    scroll.ScrollBar:SetHideIfUnscrollable(true)
+    macroBody = CreateFrame("Frame", nil, scroll)
+    macroBody:SetSize(MACRO_DROPDOWN_X + MACRO_DROPDOWN_WIDTH, 1)
+    scroll:SetScrollChild(macroBody)
+
+    macroPanel:SetScript("OnShow", refreshMacros)
+    Settings.RegisterCanvasLayoutSubcategory(category, macroPanel, "Macros")
 end
 
 function ns.OpenSettings()

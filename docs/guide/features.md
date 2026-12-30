@@ -1,7 +1,8 @@
 # Features
 
 Bar Control changes the page of your main action bar when something happens,
-and can put on the weapons you chose for a form when you enter it. Everything
+and can put on the weapons you chose for a form when you enter it, in combat too
+through your form keys and macros. Everything
 here is set per character, so a druid and a warrior keep their own rules.
 
 ## Rules
@@ -98,9 +99,51 @@ you saved (with its enchant) goes on.
 
 ### In combat
 
-As with pages: if the game refuses the swap during a fight, Bar Control says so
-once in chat, puts back what it picked up, and puts on the form's weapons when
+In a fight the game lets you swap weapons but not an addon by itself: only a
+key or macro you press may. So the swap Bar Control makes on a change of form
+waits for the fight to end, and the form keys and your macros do it in combat
+instead (below). If the game refuses the swap during a fight, Bar Control says
+so once in chat, puts back what it picked up, and puts on the form's weapons when
 the fight ends.
+
+## Form keys and macros
+
+Once any form has weapons, Bar Control makes them go on in combat too.
+
+**The form keys.** The keys bound to the stance bar (Key Bindings > Action Bars,
+Stance Bar Button 1 and on) press buttons of Bar Control's own while it is
+loaded. Each shifts into its form as the stance button does, putting on that
+form's weapons first. Pressed in the form, it leaves it for no form, and puts on
+no form's weapons. A form with nothing saved just shifts. Clicking the stance bar
+with the mouse is still the game's own button, so its swap waits for a fight to
+end.
+
+**Your macros.** Each macro gets an `/equipslot` line for each weapon of the form
+it is for, just before the line that casts it:
+
+```
+#showtooltip Feral Charge
+/equipslot [noform:3] 16 The Unstoppable Force
+/cast [noform:3] Cat Form; Feral Charge
+```
+
+A macro that casts a form is for that form, found by itself. A macro that leaves
+a form by casting a spell (a heal from cat form) names no form, so choose **No
+form** for it: it gets `/equipslot [form] …` lines, which swap only when you are
+in a form. The **Macros** page under Bar Control lists every macro with a
+dropdown: **Found** (the form it casts, or leave it alone), **No form**, a form,
+or **Keep weapons out**.
+
+The lines are rewritten at every login and `/reload`, and when a form's weapons
+or a macro's choice change, so they always name the weapons saved now. Bar
+Control only ever adds, changes or removes lines of that exact shape; the rest of
+the macro is yours. A macro of a form this character does not have is left as it
+is, so a shared macro of another character keeps that character's lines. A macro
+with no room left (macros hold 255 characters) is left and named in chat.
+Macros are kept by name: two macros of one name share a choice.
+
+Neither macros nor keys can change in a fight: a change made then is done when
+it ends.
 
 ## Settings page
 
@@ -111,6 +154,9 @@ It has two parts. **When this happens** has a row for each rule above.
 **One form in particular** has a row for each form: its page dropdown, the
 weapons it puts on, and the **Use equipped** and **Clear** buttons. A choice
 takes effect at once: there is nothing to save or apply.
+
+Under it, the **Macros** page has a dropdown per macro (see above), and says which
+keys Bar Control has taken.
 
 It does not show which page the bar is on now; `/bc list` does.
 
@@ -128,6 +174,10 @@ Everything on the settings page can be done from chat.
 | `/bc form <number> off`       | Sends that form back to the `shapeshift` rule             |
 | `/bc weapons <number>`        | Saves the weapons you have on for that form               |
 | `/bc weapons <number> off`    | That form leaves your weapons alone again                 |
+| `/bc macros`                  | Lists every macro, the form it is for, and the keys taken |
+| `/bc macro <name> <number>`   | A macro is for that form (0 is no form)                   |
+| `/bc macro <name> off`        | Keeps weapons out of that macro                           |
+| `/bc macro <name> auto`       | Back to the form it casts                                 |
 | `/bc reset`                   | Back to the one starting rule                             |
 
 `/barcontrol` works wherever `/bc` does. A form's number is the one `/bc list`

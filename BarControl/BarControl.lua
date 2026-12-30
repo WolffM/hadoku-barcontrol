@@ -1,7 +1,8 @@
 -- Bar Control: rules that put the main action bar on a chosen page when
--- something happens, and the weapons a form puts on. Rules are saved per
--- character; /bc opens the settings page (Settings.lua) and the other /bc
--- commands edit them from chat.
+-- something happens, and the weapons a form puts on: swapped on a change of
+-- form, and in combat by the form keys and macros (which the game lets swap,
+-- as a key was pressed). Rules are saved per character; /bc opens the settings
+-- page (Settings.lua) and the other /bc commands edit them from chat.
 local ADDON, ns = ...
 
 local MAX_PAGE = NUM_ACTIONBAR_PAGES or 6
@@ -28,7 +29,9 @@ local function defaults()
     -- rules[trigger] = page. forms[index] = page for entering that one form
     -- (0 is no form); a form's own page wins over the "shapeshift" rule.
     -- weapons[index] = { [slot] = item link } to put on when entering it.
-    return { rules = { shapeshift = 1 }, forms = {}, weapons = {} }
+    -- macros[name] = the form a macro is for, or false to keep its weapons out;
+    -- missing, the form it casts.
+    return { rules = { shapeshift = 1 }, forms = {}, weapons = {}, macros = {} }
 end
 
 local db                 -- also ns.db, for the settings page
@@ -147,7 +150,13 @@ end
 
 function ns.SaveWeapons(index)
     db.weapons[index] = equippedWeapons()
+    ns.WeaponsChanged()
     return db.weapons[index]
+end
+
+function ns.ClearWeapons(index)
+    db.weapons[index] = nil
+    ns.WeaponsChanged()
 end
 
 -- The bag and slot of an item, the exact copy (same enchant) first.
@@ -308,6 +317,277 @@ local function swapWeapons(settle)
     end
 end
 
+-- Macros and keys ---------------------------------------------------------------
+
+-- In combat only what the player presses may swap: the game refuses an addon's
+-- own pickup there, even of weapons (ItemRack 4.60 on Forever: "Ordinary Lua
+-- transactions cannot perform protected pickups during combat"). So each macro
+-- that shifts carries /equipslot lines for its form's weapons, rewritten at each
+-- login and /reload, and the stance bar's keys press buttons of Bar Control's
+-- own that swap and shift.
+
+local MACRO_CHARS = 255
+-- Only lines of this shape are Bar Control's, rewritten or removed.
+local MANAGED = "^/equipslot %[n?o?form[:%d]*%] 1[67] "
+local macrosHeld, keysHeld
+
+-- "[noform:3]" enters form 3; "[form]" leaves any form, for no form.
+local function condition(form)
+    return form == 0 and "[form]" or ("[noform:%d]"):format(form)
+end
+
+local function equipLines(cond, set)
+    local lines = {}
+    for _, slot in ipairs(WEAPON_SLOTS) do
+        if set and set[slot] then
+            lines[#lines + 1] = ("/equipslot %s %d %s"):format(cond, slot, itemName(set[slot]))
+        end
+    end
+    return lines
+end
+
+-- The form spells a /cast or /use line names, each clause without its
+-- conditions or "!".
+local function castNames(line)
+    local args = line:match("^/cast%s+(.*)") or line:match("^/use%s+(.*)")
+    local names = {}
+    if args then
+        for clause in (args .. ";"):gmatch("([^;]*);") do
+            clause = clause:gsub("%b[]", ""):gsub("^%s*!?", ""):gsub("%s+$", "")
+            if clause ~= "" then
+                names[#names + 1] = clause:lower()
+            end
+        end
+    end
+    return names
+end
+
+local function formsByName()
+    local byName = {}
+    for index = 1, GetNumShapeshiftForms() do
+        byName[formName(index):lower()] = index
+    end
+    return byName
+end
+
+local function splitLines(body)
+    local lines = {}
+    for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+        lines[#lines + 1] = line
+    end
+    if lines[#lines] == "" then
+        lines[#lines] = nil
+    end
+    return lines
+end
+
+-- The form a macro casts, and the line casting it, or nil.
+local function castForm(lines, byName)
+    for at, line in ipairs(lines) do
+        for _, name in ipairs(castNames(line)) do
+            if byName[name] then
+                return byName[name], at
+            end
+        end
+    end
+end
+
+-- The form a macro is for, and whether that was found ("found") or set.
+function ns.MacroForm(name, body)
+    local set = db.macros[name]
+    if set ~= nil then
+        return set, "set"
+    end
+    return castForm(splitLines(body), formsByName()), "found"
+end
+
+-- The body with Bar Control's lines for form (nil: none) in place of the old.
+-- They go before the line that casts the form, else before the first /cast.
+function ns.MacroBody(body, form)
+    local lines, kept = splitLines(body), {}
+    for _, line in ipairs(lines) do
+        if not line:find(MANAGED) then
+            kept[#kept + 1] = line
+        end
+    end
+    local add = form and equipLines(condition(form), db.weapons[form]) or {}
+    if #add > 0 then
+        local _, at = castForm(kept, formsByName())
+        if not at or form == 0 then
+            for index, line in ipairs(kept) do
+                if line:find("^/cast") or line:find("^/use") then
+                    at = index
+                    break
+                end
+            end
+        end
+        at = at or #kept + 1
+        for offset, line in ipairs(add) do
+            table.insert(kept, at + offset - 1, line)
+        end
+    end
+    return table.concat(kept, "\n")
+end
+
+local function eachMacro(fn)
+    local account, character = GetNumMacros()
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    for index = 1, account do
+        fn(index)
+    end
+    for index = base + 1, base + character do
+        fn(index)
+    end
+end
+
+-- Every macro: its name, the form it is for and how that was known.
+function ns.Macros()
+    local list = {}
+    eachMacro(function(index)
+        local name, _, body = GetMacroInfo(index)
+        if name then
+            local form, how = ns.MacroForm(name, body or "")
+            list[#list + 1] = { name = name, body = body or "", form = form, how = how }
+        end
+    end)
+    return list
+end
+
+-- A macro for no form here is left as it is: an account macro of another
+-- character's forms keeps that character's lines. false takes them out.
+function ns.FixMacros()
+    if not db then
+        return
+    end
+    if InCombatLockdown() then
+        macrosHeld = true
+        return
+    end
+    macrosHeld = nil
+    local changed, tooLong = {}, {}
+    eachMacro(function(index)
+        local name, _, body = GetMacroInfo(index)
+        if not name or not body then
+            return
+        end
+        local form = ns.MacroForm(name, body)
+        if form == nil then
+            return
+        end
+        local new = ns.MacroBody(body, form or nil)
+        if new == body then
+            return
+        end
+        if #new > MACRO_CHARS then
+            tooLong[#tooLong + 1] = name
+            return
+        end
+        EditMacro(index, nil, nil, new)
+        changed[#changed + 1] = name
+    end)
+    if #changed > 0 then
+        say("weapons updated in " .. #changed .. " macro" .. (#changed == 1 and "" or "s")
+            .. ": " .. table.concat(changed, ", ") .. ".")
+    end
+    if #tooLong > 0 then
+        say("no room for the weapons in " .. table.concat(tooLong, ", ")
+            .. " (macros hold " .. MACRO_CHARS .. " characters).")
+    end
+end
+
+-- Choose the form a macro is for (nil: the form it casts, false: none). Its
+-- lines come out first, so a macro no longer for any form is left clean.
+-- Macros are kept by name: two of one name share the choice.
+function ns.SetMacroForm(name, form)
+    -- First: editing fires UPDATE_MACROS, which rewrites by the choice saved.
+    db.macros[name] = form
+    if not InCombatLockdown() then
+        eachMacro(function(index)
+            local macroName, _, body = GetMacroInfo(index)
+            if macroName == name and body then
+                local clean = ns.MacroBody(body, nil)
+                if clean ~= body then
+                    EditMacro(index, nil, nil, clean)
+                end
+            end
+        end)
+    end
+    ns.FixMacros()
+end
+
+local keyOwner, keysApplied
+local formButtons = {}
+
+local function anyWeapons()
+    return next(db.weapons) ~= nil
+end
+
+-- A form key's button: leaving the form (it is a toggle, as the stance button
+-- is) puts on no form's weapons, entering puts on the form's, then it casts.
+function ns.KeyMacro(index)
+    local lines = equipLines(("[form:%d]"):format(index), db.weapons[0])
+    for _, line in ipairs(equipLines(condition(index), db.weapons[index])) do
+        lines[#lines + 1] = line
+    end
+    lines[#lines + 1] = "/cast " .. formName(index)
+    return table.concat(lines, "\n")
+end
+
+-- The stance bar's keys press Bar Control's buttons while any form has weapons.
+-- Read again at login, /reload, a form learned and a change of weapons.
+function ns.SetKeys()
+    if not db then
+        return
+    end
+    if InCombatLockdown() then
+        keysHeld = true
+        return
+    end
+    keysHeld = nil
+    keyOwner = keyOwner or CreateFrame("Frame")
+    ClearOverrideBindings(keyOwner)
+    keysApplied = {}
+    if not anyWeapons() then
+        return
+    end
+    for index = 1, GetNumShapeshiftForms() do
+        local button = formButtons[index]
+        if not button then
+            button = CreateFrame("Button", "BarControlForm" .. index, UIParent,
+                "SecureActionButtonTemplate")
+            button:RegisterForClicks("AnyUp", "AnyDown")
+            button:SetAttribute("type", "macro")
+            formButtons[index] = button
+        end
+        button:SetAttribute("macrotext", ns.KeyMacro(index))
+        for _, key in ipairs({ GetBindingKey("SHAPESHIFTBUTTON" .. index) }) do
+            SetOverrideBindingClick(keyOwner, false, key, "BarControlForm" .. index, "LeftButton")
+            keysApplied[#keysApplied + 1] = key .. " " .. formName(index)
+        end
+    end
+end
+
+-- "Cat Form (found)", "No form", "Leave alone", "Weapons kept out".
+function ns.MacroFormText(form, how)
+    if form == nil then
+        return "Leave alone"
+    elseif form == false then
+        return "Weapons kept out"
+    end
+    local name = form == 0 and "No form" or formName(form)
+    return how == "found" and (name .. " (found)") or name
+end
+
+function ns.KeysApplied()
+    return keysApplied or {}
+end
+
+-- After a change of weapons or of what a macro is for.
+function ns.WeaponsChanged()
+    ns.FixMacros()
+    ns.SetKeys()
+end
+
 local handlers = {}
 
 function handlers.ADDON_LOADED(name)
@@ -319,6 +599,7 @@ function handlers.ADDON_LOADED(name)
     db.rules = db.rules or {}
     db.forms = db.forms or {}
     db.weapons = db.weapons or {}
+    db.macros = db.macros or {}
     ns.db = db
     ns.RegisterSettings()
 end
@@ -327,6 +608,17 @@ function handlers.PLAYER_ENTERING_WORLD()
     last.form = GetShapeshiftForm()
     last.mounted = IsMounted()
     last.stealthed = IsStealthed()
+    ns.WeaponsChanged()
+end
+
+-- Macros may not be loaded yet at login: once they are, fixed again. Editing
+-- one fires this too; a second pass finds nothing to change.
+function handlers.UPDATE_MACROS()
+    ns.FixMacros()
+end
+
+function handlers.UPDATE_SHAPESHIFT_FORMS()
+    ns.SetKeys()
 end
 
 local function formChanged(form, how)
@@ -408,6 +700,12 @@ function handlers.PLAYER_REGEN_ENABLED()
     if weaponsHeld then
         swapWeapons()
     end
+    if macrosHeld then
+        ns.FixMacros()
+    end
+    if keysHeld then
+        ns.SetKeys()
+    end
 end
 
 -- If the client protects page changes or weapon swaps in combat, hold them
@@ -481,7 +779,7 @@ local function listRules()
             weapons and (", puts on " .. weapons) or ""))
     end
     print("  /bc (settings page)   /bc <rule> <1-" .. MAX_PAGE .. "|off>   /bc form <number> <1-"
-        .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc reset")
+        .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc macros   /bc reset")
 end
 
 SLASH_BARCONTROL1 = "/bc"
@@ -497,9 +795,13 @@ SlashCmdList.BARCONTROL = function(input)
     elseif words[1] == "list" then
         listRules()
     elseif words[1] == "reset" then
+        for name in pairs(db.macros) do
+            ns.SetMacroForm(name, nil)
+        end
         BarControlDB = defaults()
         db = BarControlDB
         ns.db = db
+        ns.WeaponsChanged()
         say("rules reset: shapeshift goes to page 1, everything else off.")
     elseif words[1] == "form" then
         local index = tonumber(words[2])
@@ -519,13 +821,48 @@ SlashCmdList.BARCONTROL = function(input)
             return
         end
         if words[3] == "off" then
-            db.weapons[index] = nil
+            ns.ClearWeapons(index)
             say("entering " .. formName(index) .. ": weapons left as they are")
             return
         end
         local saved = ns.SaveWeapons(index)
         say("entering " .. formName(index) .. ": "
             .. (saved and ("puts on " .. weaponsText(saved)) or "no weapons on to save"))
+    elseif words[1] == "macros" then
+        say("macros, and the form each is for (/bc macro <name> <form number|auto|off>)")
+        for _, macro in ipairs(ns.Macros()) do
+            print("  " .. macro.name .. ": " .. ns.MacroFormText(macro.form, macro.how))
+        end
+        local keys = ns.KeysApplied()
+        print("  form keys: " .. (#keys > 0 and table.concat(keys, ", ") or "not taken (no form has weapons)"))
+    elseif words[1] == "macro" then
+        -- The name keeps its case: macro names are matched exactly.
+        local name, choice = input:match("^%s*%S+%s+(.-)%s+(%S+)%s*$")
+        local found
+        for _, macro in ipairs(ns.Macros()) do
+            if name and macro.name:lower() == name:lower() then
+                found = macro.name
+            end
+        end
+        local form = choice and tonumber(choice)
+        choice = choice and choice:lower()
+        if not found or not (choice == "auto" or choice == "off"
+            or (form and form >= 0 and form <= GetNumShapeshiftForms())) then
+            say("usage: /bc macro <name> <0-" .. GetNumShapeshiftForms() .. "|auto|off>; /bc macros lists them")
+            return
+        end
+        if choice == "auto" then
+            ns.SetMacroForm(found, nil)
+        elseif choice == "off" then
+            ns.SetMacroForm(found, false)
+        else
+            ns.SetMacroForm(found, form)
+        end
+        for _, macro in ipairs(ns.Macros()) do
+            if macro.name == found then
+                say(found .. ": " .. ns.MacroFormText(macro.form, macro.how))
+            end
+        end
     elseif TRIGGER_BY_KEY[words[1]] then
         local page = parsePage(words[2])
         if page == false then

@@ -1,0 +1,182 @@
+-- Macros and form keys: the /equipslot lines each macro carries for the form it
+-- is for, and the stance bar's keys pressing Bar Control's own buttons. The
+-- macros are the user's druid's, as the game saved them (macros-cache.txt).
+local root = ...
+local game = dofile(root .. "/tests/game.lua")(root)
+local state, fire, slash, check = game.state, game.fire, game.slash, game.check
+
+local force = game.item(19323, "The Unstoppable Force")
+local lobotomizer = game.item(19324, "The Lobotomizer")
+local lei = game.item(19312, "Lei of the Lifegiver")
+state.twoHanded[force] = true
+
+state.forms = 4
+state.formNames = { "Dire Bear Form", "Aquatic Form", "Cat Form", "Travel Form" }
+state.bindings = {
+    SHAPESHIFTBUTTON1 = { "F1" }, SHAPESHIFTBUTTON2 = { "F2" }, SHAPESHIFTBUTTON3 = { "F3" },
+    SHAPESHIFTBUTTON4 = { "F4" }, SHAPESHIFTBUTTON5 = { "F5" },
+}
+local function macro(name, body) return { name = name, body = body } end
+state.macros = {
+    macro("Charge", "#showtooltip Feral Charge\n/cast [noform:3] Cat Form; Feral Chargel"),
+    macro("Charge", "#showtooltip Feral Charge\n/cast [noform:1] Dire Bear Form; Feral Charge"),
+    macro("Dash", "#showtooltip Dash\n/cancelform [noform:3]\n/cast [noform:3] Cat Form\n/cast Dash"),
+    macro("Engtangle", "#showtooltip\n/cast [target=mouseover,harm,nodead][harm,nodead] Entangling Roots"),
+    macro("Enrage", "#showtooltip Enrage\n/cast [noform:1] Dire Bear Form; Enrage"),
+    macro("Growl", "#showtooltip Growl\n/cast [noform:1] Dire Bear Form; Growl"),
+    macro("Pounce", "#showtooltip\n/cast [stealth] Pounce; Claw"),
+    macro("Rejuv", "#showtooltip\n/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation"),
+    macro("Stealth", "#showtooltip Prowl\n/cast [noform:3] Cat Form; [nocombat,nostealth]\n/cast Prowl"),
+    -- A warrior's, shared on the account, with lines from that character.
+    macro("Shield", "/equipslot [noform:2] 17 Draconian Deflector\n/cast Defensive Stance"),
+    -- The druid's own (a character macro).
+    macro("Bear", "/cast Dire Bear Form"),
+}
+state.characterMacros = 1
+local before = {}
+for _, m in ipairs(state.macros) do before[#before + 1] = m.body end
+
+local function gear(main, off, ...)
+    state.equipped[16], state.equipped[17] = main, off
+    state.bags = { [0] = { ... }, {}, {}, {}, {} }
+end
+
+-- With no weapons saved nothing is touched, and the keys stay the game's.
+fire("PLAYER_ENTERING_WORLD")
+check("no weapons: no macro is edited", state.edits == 0)
+check("no weapons: the keys are the game's", next(state.overrides) == nil)
+
+-- Bear and cat with the two-hander, no form with the Lobotomizer and Lei.
+gear(force, nil)
+slash("weapons 1")
+slash("weapons 3")
+gear(lobotomizer, lei)
+slash("weapons 0")
+
+local cat = "/equipslot [noform:3] 16 The Unstoppable Force"
+local bear = "/equipslot [noform:1] 16 The Unstoppable Force"
+check("cat's Charge gets cat's weapon before the cast", state.macros[1].body ==
+    "#showtooltip Feral Charge\n" .. cat .. "\n/cast [noform:3] Cat Form; Feral Chargel")
+check("bear's Charge gets bear's", state.macros[2].body ==
+    "#showtooltip Feral Charge\n" .. bear .. "\n/cast [noform:1] Dire Bear Form; Feral Charge")
+check("Dash gets it before the line casting cat form", state.macros[3].body ==
+    "#showtooltip Dash\n/cancelform [noform:3]\n" .. cat .. "\n/cast [noform:3] Cat Form\n/cast Dash")
+check("Stealth too", state.macros[9].body:find(cat .. "\n/cast [noform:3] Cat Form;", 1, true) == 1
+    + #"#showtooltip Prowl\n")
+check("Enrage and Growl get bear's", state.macros[5].body:find(bear, 1, true)
+    and state.macros[6].body:find(bear, 1, true))
+check("a character macro is found too", state.macros[11].body == bear .. "\n/cast Dire Bear Form")
+check("macros that cast no form are left", state.macros[4].body == before[4]
+    and state.macros[7].body == before[7] and state.macros[8].body == before[8])
+check("another character's macro keeps its lines", state.macros[10].body == before[10])
+check("the change is said", game.printedMatching("weapons updated in") >= 1)
+
+-- Rewriting is the same every time: a /reload changes nothing more.
+local edits = state.edits
+fire("PLAYER_ENTERING_WORLD")
+fire("UPDATE_MACROS")
+check("a reload edits nothing more", state.edits == edits)
+
+-- Rejuv drops a form: set by hand to no form, it gets the caster weapons.
+slash("macro rejuv 0")
+check("a macro set to no form gets its weapons when leaving any form", state.macros[8].body ==
+    "#showtooltip\n/equipslot [form] 16 The Lobotomizer\n/equipslot [form] 17 Lei of the Lifegiver\n"
+    .. "/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation")
+check("and is kept by name", BarControlDB.macros.Rejuv == 0)
+
+-- New weapons for cat: the lines are replaced, never added to.
+local claws = game.item(13399, "Gargoyle Shredder Talons")
+gear(claws, nil)
+slash("weapons 3")
+check("cat's macros take the new weapon in place of the old", state.macros[1].body ==
+    "#showtooltip Feral Charge\n/equipslot [noform:3] 16 Gargoyle Shredder Talons\n"
+    .. "/cast [noform:3] Cat Form; Feral Chargel")
+check("bear's are untouched", state.macros[2].body:find(bear, 1, true) ~= nil)
+
+-- Cat's weapons cleared: its lines go.
+slash("weapons 3 off")
+check("clearing a form's weapons takes its lines out", state.macros[1].body == before[1]
+    and state.macros[3].body == before[3])
+
+-- Kept out by hand: a macro that casts bear form loses its lines.
+slash("macro growl off")
+check("off keeps a macro's weapons out", state.macros[6].body == before[6]
+    and BarControlDB.macros.Growl == false)
+slash("macro growl auto")
+check("auto finds its form again", state.macros[6].body:find(bear, 1, true) ~= nil
+    and BarControlDB.macros.Growl == nil)
+slash("macro rejuv auto")
+check("a macro set back to auto that casts no form is left clean", state.macros[8].body == before[8])
+slash("macro rejuv 0")
+slash("macro nosuch 1")
+check("an unknown macro is refused", game.printedMatching("usage: /bc macro") == 1)
+
+-- A macro without room for the lines is left, and said.
+state.macros[12] = macro("Long", "/cast Dire Bear Form\n" .. ("-- "):rep(80))
+state.characterMacros = 2
+fire("UPDATE_MACROS")
+check("a macro past 255 characters is left", state.macros[12].body:find("^/cast") ~= nil
+    and game.printedMatching("no room for the weapons in Long") == 1)
+table.remove(state.macros, 12)
+state.characterMacros = 1
+
+-- The list.
+slash("macros")
+check("macros lists each with its form", game.printedMatching("^  Charge: Dire Bear Form %(found%)") == 1
+    and game.printedMatching("^  Rejuv: No form$") == 1
+    and game.printedMatching("^  Pounce: Leave alone$") == 1)
+check("and the keys taken", game.printedMatching("form keys: F1 Dire Bear Form, F2 Aquatic Form") == 1)
+
+-- The keys: F1-F4 press Bar Control's buttons; F5 has no form.
+check("each form key is taken", state.overrides.F1 == "BarControlForm1"
+    and state.overrides.F3 == "BarControlForm3" and state.overrides.F5 == nil)
+check("bear's key: caster weapons when leaving, bear's when entering, then the cast",
+    game.keyMacro("F1") == "/equipslot [form:1] 16 The Lobotomizer\n"
+        .. "/equipslot [form:1] 17 Lei of the Lifegiver\n"
+        .. bear .. "\n/cast Dire Bear Form")
+check("a form without weapons still leaves to the caster's",
+    game.keyMacro("F3") == "/equipslot [form:3] 16 The Lobotomizer\n"
+        .. "/equipslot [form:3] 17 Lei of the Lifegiver\n/cast Cat Form")
+check("the key's button is a secure macro button", BarControlForm1.template == "SecureActionButtonTemplate"
+    and BarControlForm1.attributes.type == "macro")
+
+-- The Macros page: a row per macro, its dropdown the same choice.
+check("the Macros page is under Bar Control", game.settings.subname == "Macros")
+local page = game.settings.subpanel
+page.scripts.OnShow(page)
+local rows = {}
+for _, frame in ipairs(game.frames) do
+    if rawget(frame, "macro") and frame.shown then rows[frame.macro] = frame end
+end
+local count = 0
+for _ in pairs(rows) do count = count + 1 end
+-- Eleven macros, two of them named Charge.
+check("a row per macro name", count == 10)
+check("a found form shows as found", game.selected(rows.Growl.dropdown) == "Found: Dire Bear Form")
+check("a macro casting none offers to leave it", game.selected(rows.Pounce.dropdown) == "Found: Leave alone")
+check("one set by hand shows its form", game.selected(rows.Rejuv.dropdown) == "No form")
+game.choose(rows.Engtangle.dropdown, "No form")
+check("choosing a form there rewrites the macro", BarControlDB.macros.Engtangle == 0
+    and state.macros[4].body:find("/equipslot [form] 16 The Lobotomizer", 1, true) ~= nil)
+game.choose(rows.Engtangle.dropdown, "Found: Leave alone")
+check("and found again leaves it clean", state.macros[4].body == before[4])
+
+-- In combat neither macros nor keys may change: held until it ends.
+state.combat = true
+gear(claws, nil)
+slash("weapons 3")
+check("in combat nothing is edited yet", state.macros[1].body == before[1])
+state.combat = false
+fire("PLAYER_REGEN_ENABLED")
+check("after combat the macros take it", state.macros[1].body:find("Gargoyle", 1, true) ~= nil)
+check("and the keys", game.keyMacro("F3"):find("/equipslot [noform:3] 16 Gargoyle", 1, true) ~= nil)
+
+-- Reset: no weapons, the game's keys back, every line out.
+slash("reset")
+check("reset gives the keys back", next(state.overrides) == nil)
+check("reset takes the lines out", state.macros[1].body == before[1]
+    and state.macros[2].body == before[2] and state.macros[11].body == before[11])
+check("but leaves another character's", state.macros[10].body == before[10])
+check("and a macro set by hand is cleaned too", state.macros[8].body == before[8])
+
+game.finish()

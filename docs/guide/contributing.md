@@ -29,6 +29,7 @@ lists them.
 | `tests/game.lua`            | A stand-in for the game's API, and a loader that runs the addon's files as the game does    |
 | `tests/test_rules.lua`      | Which page each event leaves the bar on, and what the chat commands refuse                  |
 | `tests/test_settings.lua`   | What each dropdown and weapons button shows and sets                                        |
+| `tests/test_macros.lua`     | The lines each macro gets, from the user's druid's own macros, and the form keys' buttons    |
 | `tests/test_weapons.lua`    | What a form's weapons swap takes from where, when it waits, and what it refuses              |
 | `tools/install.sh`          | Copies the addon into the game                                                              |
 | `docs/curseforge/`          | The CurseForge page's text and logo, pasted in by hand                                      |
@@ -56,6 +57,16 @@ of form starts a new turn, and a retry from an older turn stops. The form is
 also read again a tenth of a second after each event, in case the event came
 first. Until swaps are seen working in game, `BarControlDB.trace` in the saved
 file keeps the last 40 steps of changing form and swapping.
+
+In combat the game refuses that pickup from addon code, even for weapons; only a
+key press may swap. So `FixMacros` puts `/equipslot` lines in every macro that
+is for a form, before the line casting it (`MacroBody`), at each login, `/reload`
+and change. A macro is for the form chosen in `macros`, else the form one of its
+`/cast` clauses names (`MacroForm`). `SetKeys` points the stance bar's keys
+(`SHAPESHIFTBUTTON<n>`) at `SecureActionButtonTemplate` buttons of type `macro`,
+with `SetOverrideBindingClick`.
+Neither may change in combat; both wait for `PLAYER_REGEN_ENABLED`. Only lines
+matching `MANAGED` are Bar Control's.
 
 Whether the client lets an addon change the page during combat is not known in
 advance. If the game answers a call with `ADDON_ACTION_BLOCKED`, the addon notes

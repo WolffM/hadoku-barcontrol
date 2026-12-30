@@ -16,6 +16,11 @@ What changed for players, newest first. The full guide is at
   puts your caster weapons on once you are mounted.
 - Dying no longer sets off a rapid run of weapon swaps: nothing is tried while
   you are dead, and the form's weapons go on once you are alive.
+- Weapons swap in combat too. The game lets only what you press swap in a fight,
+  so your form keys (the stance bar's) now shift and swap, and every macro that
+  shifts gets the lines for its form's weapons, rewritten at each login and
+  `/reload`. A new **Macros** page lists every macro and the form it is for:
+  choose **No form** for heals that take you out of a form.
 - The rows under **One form in particular** now show each form's page and
   weapons side by side.
 

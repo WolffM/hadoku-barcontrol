@@ -15,7 +15,8 @@ Control puts the bar back for you.
 - **A page for one form:** give a single form its own page, and let the others
   share one.
 - **Weapons for a form:** save a form's weapons, such as a shield for Defensive
-  Stance, and they go on when you enter it.
+  Stance, and they go on when you enter it, in combat too through your form
+  keys and macros, which Bar Control keeps up to date for you.
 - **A settings page:** every rule is a dropdown under Options > AddOns.
 - **Per character:** a druid and a warrior keep their own rules.
 

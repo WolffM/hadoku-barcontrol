@@ -72,6 +72,20 @@ This file is what an agent needs that those do not say.
   combat is unknown: it tries, and on `ADDON_ACTION_BLOCKED` holds the swap until
   `PLAYER_REGEN_ENABLED`, as for pages. That a swap fired from
   `UPDATE_SHAPESHIFT_FORM` goes through at all is not yet seen.
+- **In combat, weapons swap only from a key or macro, so Bar Control writes them,
+  unseen in game.** The user asked on 2026-12-29 for no macros of their own to
+  write: the stance bar's keys (`SHAPESHIFTBUTTON<n>`) are overridden
+  (`SetOverrideBindingClick`) to `SecureActionButtonTemplate` buttons of type
+  `macro` (`/equipslot [form:n]` no form's weapons, `/equipslot [noform:n]` the
+  form's, `/cast` the form), and every macro for a form gets `/equipslot` lines,
+  rewritten at login, `/reload` (`PLAYER_ENTERING_WORLD`, `UPDATE_MACROS`) and on a
+  change. Only lines matching `MANAGED` are touched, and a macro for no form here
+  is left whole (account macros are shared). Unseen: that `/equipslot` with a form
+  condition swaps in combat on Forever, that the condition reads the form before
+  the cast in the same press, and that an override binding click fires the button
+  once (`RegisterForClicks("AnyUp", "AnyDown")`, as `SecureActionButton_OnClick`
+  picks down or up by `ActionButtonUseKeyDown`). `tests/test_macros.lua` uses the
+  user's druid's own macros (`WTF/Account/<account>/macros-cache.txt`).
 - **The settings canvas is about 680 by 569** (`Blizzard_SettingsPanel.xml`: 920 by
   724, its list 199 wide). A druid's page fills about 550 of it; a new section of
   rows will not fit without a scroll frame, which is why a form's weapons share

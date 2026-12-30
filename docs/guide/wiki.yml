@@ -13,6 +13,9 @@ features:
   - name: Weapons for a form
     summary: 'Save the weapons you have on for a form, such as sword and shield for Defensive Stance, and entering the form puts them on.'
     anchor: weapons-for-a-form
+  - name: Form keys and macros
+    summary: 'Your form keys and macros put on the form''s weapons, in combat too, where the game lets only what you press swap. Bar Control writes the lines into your macros itself.'
+    anchor: form-keys-and-macros
   - name: Settings page
     summary: 'One dropdown per rule and per form, under Options > AddOns or by typing /bc. Rules are kept per character.'
     anchor: settings-page

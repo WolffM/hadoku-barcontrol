@@ -22,6 +22,11 @@ return function(root)
         twoHanded = {},     -- [link] = true: equipping it empties the off hand
         cursor = nil,       -- { link = ..., bag = ..., slot = ... } or { link = ..., inv = ... }
         timers = {},
+        macros = {},        -- { name =, body = } each; account macros, then character ones
+        characterMacros = 0, -- how many of the last are the character's
+        bindings = {},      -- [command] = { key, ... }
+        overrides = {},     -- [key] = button name: Bar Control's override bindings
+        edits = 0,          -- EditMacro calls
     }
     local eventFrame
     local frames = {}
@@ -53,7 +58,10 @@ return function(root)
     function GetShapeshiftForm() return state.form end
     function GetNumShapeshiftForms() return state.forms end
     function GetShapeshiftFormInfo(index) return 1, false, true, 1000 + index end
-    C_Spell = { GetSpellName = function(id) return "Form" .. id end }
+    -- state.formNames[index] names a form; otherwise "Form1001" and so on.
+    C_Spell = { GetSpellName = function(id)
+        return state.formNames and state.formNames[id - 1000] or ("Form" .. id)
+    end }
     function IsMounted() return state.mounted end
     function IsStealthed() return state.stealthed end
     SlashCmdList = {}
@@ -122,6 +130,50 @@ return function(root)
     function UnitCastingInfo() if state.casting then return "Summon Mount" end end
     function UnitChannelInfo() end
     function UnitIsDeadOrGhost() return state.dead == true end
+    -- Macros: account ones from 1, the character's from 121, as the client
+    -- numbers them (Constants.MacroConsts).
+    Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
+    UIParent = {}  -- only ever a parent
+    local function macroAt(index)
+        local account = #state.macros - state.characterMacros
+        if index <= account then return state.macros[index] end
+        return state.macros[account + index - 120]
+    end
+    function GetNumMacros()
+        return #state.macros - state.characterMacros, state.characterMacros
+    end
+    function GetMacroInfo(index)
+        local macro = macroAt(index)
+        if macro then return macro.name, 134400, macro.body end
+    end
+    function EditMacro(index, name, _, body)
+        if state.combat then error("EditMacro in combat") end
+        local macro = macroAt(index)
+        macro.name, macro.body = name or macro.name, body or macro.body
+        state.edits = state.edits + 1
+        game.fire("UPDATE_MACROS")
+        return index
+    end
+    function GetBindingKey(command) return unpack(state.bindings[command] or {}) end
+    function SetOverrideBindingClick(_, _, key, button)
+        if state.combat then error("SetOverrideBindingClick in combat") end
+        state.overrides[key] = button
+    end
+    function ClearOverrideBindings()
+        if state.combat then error("ClearOverrideBindings in combat") end
+        state.overrides = {}
+    end
+    function game.body(name)
+        for _, macro in ipairs(state.macros) do
+            if macro.name == name then return macro.body end
+        end
+    end
+    -- What the key's button would run.
+    function game.keyMacro(key)
+        local button = state.overrides[key] and _G[state.overrides[key]]
+        return button and button.attributes.macrotext
+    end
+
     C_Timer = { After = function(_, fn) state.timers[#state.timers + 1] = fn end }
     function game.runTimers()
         local due = state.timers
@@ -138,8 +190,14 @@ return function(root)
 
     -- Any method a widget is asked for exists and does nothing, except the few
     -- the tests read back.
-    local function widget(kind, template)
-        local w = { kind = kind, template = template, scripts = {}, shown = true }
+    local function widget(kind, template, name)
+        local w = { kind = kind, template = template, name = name, scripts = {}, shown = true,
+            attributes = {} }
+        function w:SetAttribute(key, value) self.attributes[key] = value end
+        function w:GetName() return self.name end
+        function w:Show() self.shown = true end
+        function w:Hide() self.shown = false end
+        if template == "ScrollFrameTemplate" then w.ScrollBar = widget("ScrollBar") end
         function w:SetScript(name, fn) self.scripts[name] = fn end
         function w:SetupMenu(build) self.menu = build end
         function w:SetText(text) self.text = text end
@@ -149,14 +207,15 @@ return function(root)
     end
 
     -- The addon's first frame is the one it listens for events on.
-    function CreateFrame(kind, _, _, template)
+    function CreateFrame(kind, name, _, template)
         if not eventFrame then
             eventFrame = { events = {} }
             function eventFrame:RegisterEvent(event) self.events[event] = true end
             function eventFrame:SetScript(_, fn) self.script = fn end
             return eventFrame
         end
-        local w = widget(kind, template)
+        local w = widget(kind, template, name)
+        if name then _G[name] = w end
         frames[#frames + 1] = w
         return w
     end
@@ -167,6 +226,9 @@ return function(root)
             return { GetID = function() return 42 end }
         end,
         RegisterAddOnCategory = function() game.settings.registered = true end,
+        RegisterCanvasLayoutSubcategory = function(_, panel, name)
+            game.settings.subpanel, game.settings.subname = panel, name
+        end,
         OpenToCategory = function(id) game.settings.opened = id end,
     }
 
