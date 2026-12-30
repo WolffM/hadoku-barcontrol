@@ -67,8 +67,13 @@ and change. A macro is for the form chosen in `macros`, else the form one of its
 `/cast` clauses names, else no form if a clause is a spell in `ns.CASTER_SPELLS`
 (`MacroForm`). That table is the game's: druid spells flagged "not while
 shapeshifted" (`SpellMisc` `Attributes_0` 0x10000), each with the forms its
-`SpellShapeshift` mask still allows. `python3 -I tools/build_spells.py` writes it
-from the newest Forever build on wago.tools. `SetKeys` points the stance bar's keys
+`SpellShapeshift` mask still allows, leaving out any that strike with the weapon.
+`ns.SPELL_KINDS` says which deal damage (or target an enemy) and which heal, by
+their effects and what they trigger; a macro of one is for `damage` or
+`healing`, whose sets go on with `[]`, any time. `python3 -I tools/build_spells.py`
+writes both from the newest Forever build on wago.tools. `MakeMacros`
+(`/bc makemacros`) creates character macros for the known ones no macro casts,
+and swaps them onto the bars with `PickupMacro` and `PlaceAction`. `SetKeys` points the stance bar's keys
 (`SHAPESHIFTBUTTON<n>`) at `SecureActionButtonTemplate` buttons of type `macro`,
 with `SetOverrideBindingClick`.
 Neither may change in combat; both wait for `PLAYER_REGEN_ENABLED`. Only lines

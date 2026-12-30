@@ -36,7 +36,7 @@ check("and the rule then applies", state.page == 3)
 local function formRows()
     local rows = {}
     for _, frame in ipairs(game.frames) do
-        if rawget(frame, "weapons") then rows[#rows + 1] = frame end
+        if rawget(frame, "weapons") and not rawget(frame, "spellSet") then rows[#rows + 1] = frame end
     end
     return rows
 end
@@ -57,6 +57,21 @@ panel.scripts.OnShow(panel)
 check("weapons saved from chat show when the page opens",
     rows[3].weapons.text == "Arcanite Reaper")
 
+-- The Macros page's rows for damage and healing spells' weapons.
+local sets = {}
+for _, frame in ipairs(game.frames) do
+    if rawget(frame, "spellSet") then sets[frame.spellSet] = frame end
+end
+game.settings.subpanel.scripts.OnShow(game.settings.subpanel)
+check("the Macros page has a row for damage and for healing spells",
+    sets.damage and sets.healing and sets.healing.weapons.text == "No form's weapons")
+state.equipped[16] = game.item(22394, "Staff of Metanoia")
+sets.healing.save.scripts.OnClick(sets.healing.save)
+check("Use equipped saves healing spells' weapons", BarControlDB.weapons.healing[16] == state.equipped[16]
+    and sets.healing.weapons.text == "Staff of Metanoia")
+sets.healing.clear.scripts.OnClick(sets.healing.clear)
+check("Clear forgets them", BarControlDB.weapons.healing == nil)
+
 slash("reset")
 check("the page follows a reset from chat",
     game.selected(dropdowns[9]) == "Same as any form"
@@ -72,7 +87,7 @@ panel.scripts.OnShow(panel)
 local rows = 0
 for _, frame in ipairs(game.frames) do
     -- rawget: a stand-in widget answers any other name with a function.
-    if rawget(frame, "label") and frame.shown then rows = rows + 1 end
+    if rawget(frame, "label") and frame.shown and not rawget(frame, "spellSet") then rows = rows + 1 end
 end
 check("rows of forms no longer had are hidden", rows == 7 + 2)
 

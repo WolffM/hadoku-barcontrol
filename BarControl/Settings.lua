@@ -183,6 +183,35 @@ local MACRO_DROPDOWN_X = 260
 local MACRO_DROPDOWN_WIDTH = 220
 local macroPanel, macroBody, macroKeys
 local macroRows = {}
+local spellSetRows = {}
+
+-- The weapons for damage or healing spells, as a form's row has them.
+local function spellSetRow(key, y)
+    local row = CreateFrame("Frame", nil, macroPanel)
+    row:SetSize(CLEAR_X + CLEAR_WIDTH, ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", 0, -y)
+    row.label = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    row.label:SetPoint("LEFT", LABEL_X, 0)
+    row.label:SetText(ns.SPELL_SETS[key])
+    row.spellSet = key
+    row.weapons = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.weapons:SetPoint("LEFT", WEAPONS_X - 182, 0)
+    row.weapons:SetWidth(WEAPONS_WIDTH + 182)
+    row.weapons:SetJustifyH("LEFT")
+    row.weapons:SetWordWrap(false)
+    row.showWeapons = function()
+        row.weapons:SetText(ns.WeaponsText(ns.db.weapons[key]) or "No form's weapons")
+    end
+    row.save = button(row, "Use equipped", SAVE_X, SAVE_WIDTH, function()
+        ns.SaveWeapons(key)
+        row.showWeapons()
+    end)
+    row.clear = button(row, "Clear", CLEAR_X, CLEAR_WIDTH, function()
+        ns.ClearWeapons(key)
+        row.showWeapons()
+    end)
+    spellSetRows[#spellSetRows + 1] = row
+end
 
 local function macroRow(index)
     local row = macroRows[index]
@@ -211,6 +240,9 @@ local function macroRow(index)
         for form = 1, GetNumShapeshiftForms() do
             choice(ns.FormName(form), form)
         end
+        for _, key in ipairs(ns.SPELL_SET_ORDER) do
+            choice(ns.SPELL_SETS[key], key)
+        end
         choice("Keep weapons out", false)
     end
     row.dropdown = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
@@ -238,6 +270,9 @@ local function refreshMacros()
         macroRows[index]:Hide()
     end
     macroBody:SetHeight(math.max(1, #macros * ROW_HEIGHT))
+    for _, row in ipairs(spellSetRows) do
+        row.showWeapons()
+    end
     local keys = ns.KeysApplied()
     macroKeys:SetText("Form keys: " .. (#keys > 0 and table.concat(keys, ", ")
         or "the game's own (no form has weapons)"))
@@ -253,14 +288,18 @@ function registerMacros()
     intro:SetWidth(600)
     intro:SetJustifyH("LEFT")
     intro:SetText("Each macro gets the weapons of the form it is for, so it swaps them in combat"
-        .. " too. Rewritten at every login and /reload.")
+        .. " too. Rewritten at every login and /reload. Damage and healing spells can have"
+        .. " weapons of their own.")
     macroKeys = macroPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     macroKeys:SetPoint("TOPLEFT", LABEL_X, -70)
     macroKeys:SetWidth(600)
     macroKeys:SetJustifyH("LEFT")
 
+    spellSetRow("damage", 92)
+    spellSetRow("healing", 92 + ROW_HEIGHT)
+
     local scroll = CreateFrame("ScrollFrame", nil, macroPanel, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 0, -92)
+    scroll:SetPoint("TOPLEFT", 0, -(100 + 2 * ROW_HEIGHT))
     scroll:SetPoint("BOTTOMRIGHT", -28, 8)
     scroll.ScrollBar:SetHideIfUnscrollable(true)
     macroBody = CreateFrame("Frame", nil, scroll)

@@ -22,6 +22,11 @@ What changed for players, newest first. The full guide is at
   `/reload`. A new **Macros** page lists every macro and the form it is for:
   a macro casting a spell that takes you out of a form, such as Entangling Roots
   or a heal, is found as **No form** by itself, from the game's own spell data.
+- Damage and healing spells can have weapons of their own, set at the top of the
+  Macros page: a macro casting Wrath puts on the damage weapons, one casting a
+  heal the healing ones, found from the game's spell data.
+- `/bc makemacros` makes macros for the human-form spells you have none for yet,
+  and puts them on your bars in place of the spell.
 - The rows under **One form in particular** now show each form's page and
   weapons side by side.
 

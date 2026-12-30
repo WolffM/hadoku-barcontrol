@@ -28,7 +28,8 @@ end
 local function defaults()
     -- rules[trigger] = page. forms[index] = page for entering that one form
     -- (0 is no form); a form's own page wins over the "shapeshift" rule.
-    -- weapons[index] = { [slot] = item link } to put on when entering it.
+    -- weapons[index] = { [slot] = item link } to put on when entering it;
+    -- weapons.damage and weapons.healing, for casting those spells.
     -- macros[name] = the form a macro is for, or false to keep its weapons out;
     -- missing, the form it casts.
     return { rules = { shapeshift = 1 }, forms = {}, weapons = {}, macros = {} }
@@ -327,8 +328,13 @@ end
 -- own that swap and shift.
 
 local MACRO_CHARS = 255
--- Only lines of this shape are Bar Control's, rewritten or removed.
-local MANAGED = "^/equipslot %[n?o?form[:%d/]*%] 1[67] "
+-- Only lines of this shape are Bar Control's, rewritten or removed: "[]" (any
+-- time, for damage and healing spells), "[form]", "[noform:3]", "[form:1/3]".
+local MANAGED = "^/equipslot %[[nof:%d/rm]*%] 1[67] "
+-- The two sets for casting spells, beside the forms' numbers.
+local SPELL_SETS = { damage = "Damage spells", healing = "Healing spells" }
+local SPELL_SET_ORDER = { "damage", "healing" }
+ns.SPELL_SETS, ns.SPELL_SET_ORDER = SPELL_SETS, SPELL_SET_ORDER
 local macrosHeld, keysHeld
 
 -- "[noform:3]" enters form 3; "[form]" leaves any form, for no form.
@@ -385,12 +391,13 @@ end
 -- takes the druid out of the rest, as the game's tables say (Spells.lua).
 local function casterMask(name)
     local info = C_Spell.GetSpellInfo(name)
-    return info and ns.CASTER_SPELLS[info.spellID]
+    local id = info and info.spellID
+    return id and ns.CASTER_SPELLS[id], id and ns.SPELL_KINDS[id]
 end
 
 -- The form a macro casts and the line casting it; else 0 for a spell that
--- takes the druid out of forms (Entangling Roots), its line and the forms it
--- can still be cast in; else nil.
+-- takes the druid out of forms (Entangling Roots), its line, the forms it can
+-- still be cast in and whether it is a "damage" or "healing" spell; else nil.
 local function castForm(lines, byName)
     for at, line in ipairs(lines) do
         for _, name in ipairs(castNames(line)) do
@@ -401,9 +408,9 @@ local function castForm(lines, byName)
     end
     for at, line in ipairs(lines) do
         for _, name in ipairs(castNames(line)) do
-            local mask = casterMask(name)
+            local mask, kind = casterMask(name)
             if mask then
-                return 0, at, mask
+                return 0, at, mask, kind
             end
         end
     end
@@ -441,7 +448,11 @@ function ns.MacroForm(name, body)
     if set ~= nil then
         return set, "set"
     end
-    return castForm(splitLines(body), formsByName()), "found"
+    local form, _, _, kind = castForm(splitLines(body), formsByName())
+    if form == 0 and kind then
+        return kind, "found"
+    end
+    return form, "found"
 end
 
 -- The body with Bar Control's lines for form (nil: none) in place of the old.
@@ -454,16 +465,23 @@ function ns.MacroBody(body, form)
         end
     end
     local found, at, mask = castForm(kept, formsByName())
-    if found ~= form then
-        at, mask = nil, nil
-    end
+    local set = form and db.weapons[form]
     local cond
-    if form == 0 then
-        cond = leaveCondition(mask)
+    if SPELL_SETS[form] and set then
+        -- A damage or healing spell's weapons go on whatever the form, also
+        -- from no form, where the other set may be on.
+        cond = "[]"
+    elseif form == 0 or SPELL_SETS[form] then
+        -- Without that set, no form's weapons, as the spell leaves a form.
+        set = db.weapons[0]
+        cond = leaveCondition(found == 0 and mask or nil)
     elseif form then
         cond = condition(form)
     end
-    local add = cond and equipLines(cond, db.weapons[form]) or {}
+    if found ~= form and not (found == 0 and SPELL_SETS[form]) then
+        at = nil
+    end
+    local add = cond and equipLines(cond, set) or {}
     if #add > 0 then
         if not at then
             for index, line in ipairs(kept) do
@@ -567,6 +585,91 @@ function ns.SetMacroForm(name, form)
     ns.FixMacros()
 end
 
+local MACRO_NAME_CHARS = 16
+local ACTION_SLOTS = 180
+
+-- The character macro of a name, or nil.
+local function characterMacro(name)
+    local found
+    eachMacro(function(index)
+        if index > Constants.MacroConsts.MAX_ACCOUNT_MACROS and GetMacroInfo(index) == name then
+            found = index
+        end
+    end)
+    return found
+end
+
+-- A macro for each human-form spell known that no macro casts yet, as a
+-- character macro, put on the bars in place of the spell. Only when asked
+-- (/bc makemacros): it changes the player's bars. FixMacros gives each its
+-- lines, as for any other.
+function ns.MakeMacros()
+    if InCombatLockdown() then
+        say("macros cannot be made in combat; try again after it.")
+        return
+    end
+    local cast = {}
+    eachMacro(function(index)
+        local _, _, body = GetMacroInfo(index)
+        for _, line in ipairs(splitLines(body or "")) do
+            for _, name in ipairs(castNames(line)) do
+                cast[name:lower()] = true
+            end
+        end
+    end)
+    local spells, seen = {}, {}
+    for id in pairs(ns.CASTER_SPELLS) do
+        local name = C_SpellBook.IsSpellKnown(id) and C_Spell.GetSpellName(id)
+        if name and not cast[name:lower()] and not seen[name] then
+            seen[name] = true
+            spells[#spells + 1] = name
+        end
+    end
+    table.sort(spells)
+    local _, character = GetNumMacros()
+    local room = Constants.MacroConsts.MAX_CHARACTER_MACROS - character
+    local made, left = {}, {}
+    for _, spell in ipairs(spells) do
+        local name = spell:sub(1, MACRO_NAME_CHARS)
+        if #made < room and not characterMacro(name) then
+            CreateMacro(name, 134400, "#showtooltip\n/cast " .. spell, true)
+            made[#made + 1] = { name = name, spell = spell }
+        else
+            left[#left + 1] = spell
+        end
+    end
+    -- The spell's buttons take the macro; the spell picked up is let go.
+    local placed = 0
+    for _, macro in ipairs(made) do
+        local index = characterMacro(macro.name)
+        for slot = 1, ACTION_SLOTS do
+            local kind, id = GetActionInfo(slot)
+            if index and kind == "spell" and C_Spell.GetSpellName(id) == macro.spell then
+                PickupMacro(index)
+                PlaceAction(slot)
+                ClearCursor()
+                placed = placed + 1
+            end
+        end
+    end
+    if #made == 0 and #left == 0 then
+        say("every human-form spell you know has a macro already.")
+        return
+    end
+    local names = {}
+    for _, macro in ipairs(made) do
+        names[#names + 1] = macro.spell
+    end
+    if #made > 0 then
+        say("made " .. #made .. " macro" .. (#made == 1 and "" or "s") .. ": " .. table.concat(names, ", ")
+            .. "; " .. placed .. " button" .. (placed == 1 and "" or "s") .. " on your bars now use them.")
+    end
+    if #left > 0 then
+        say("no room for macros of " .. table.concat(left, ", ") .. " (a character holds "
+            .. Constants.MacroConsts.MAX_CHARACTER_MACROS .. ", or one of that name exists).")
+    end
+end
+
 local keyOwner, keysApplied
 local formButtons = {}
 
@@ -626,7 +729,7 @@ function ns.MacroFormText(form, how)
     elseif form == false then
         return "Weapons kept out"
     end
-    local name = form == 0 and "No form" or formName(form)
+    local name = SPELL_SETS[form] or (form == 0 and "No form") or formName(form)
     return how == "found" and (name .. " (found)") or name
 end
 
@@ -831,7 +934,7 @@ local function listRules()
             weapons and (", puts on " .. weapons) or ""))
     end
     print("  /bc (settings page)   /bc <rule> <1-" .. MAX_PAGE .. "|off>   /bc form <number> <1-"
-        .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc macros   /bc reset")
+        .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc macros   /bc makemacros   /bc reset")
 end
 
 SLASH_BARCONTROL1 = "/bc"
@@ -866,22 +969,28 @@ SlashCmdList.BARCONTROL = function(input)
         say("entering " .. formName(index) .. ": "
             .. (page and pageText(page) or "follows shapeshift"))
     elseif words[1] == "weapons" then
-        local index = tonumber(words[2])
-        if not index or index < 0 or index > GetNumShapeshiftForms()
+        local index = SPELL_SETS[words[2]] and words[2] or tonumber(words[2])
+        if not index or (not SPELL_SETS[index] and (index < 0 or index > GetNumShapeshiftForms()))
             or (words[3] and words[3] ~= "off") then
-            say("usage: /bc weapons <0-" .. GetNumShapeshiftForms() .. "> [off]")
+            say("usage: /bc weapons <0-" .. GetNumShapeshiftForms() .. "|damage|healing> [off]")
             return
         end
+        local what = SPELL_SETS[index] and ("casting " .. index .. " spells")
+            or ("entering " .. formName(index))
         if words[3] == "off" then
             ns.ClearWeapons(index)
-            say("entering " .. formName(index) .. ": weapons left as they are")
+            say(what .. ": weapons left as they are")
             return
         end
         local saved = ns.SaveWeapons(index)
-        say("entering " .. formName(index) .. ": "
-            .. (saved and ("puts on " .. weaponsText(saved)) or "no weapons on to save"))
+        say(what .. ": " .. (saved and ("puts on " .. weaponsText(saved)) or "no weapons on to save"))
+    elseif words[1] == "makemacros" then
+        ns.MakeMacros()
     elseif words[1] == "macros" then
-        say("macros, and the form each is for (/bc macro <name> <form number|auto|off>)")
+        say("macros, and the form each is for (/bc macro <name> <form number|damage|healing|auto|off>)")
+        for _, key in ipairs(SPELL_SET_ORDER) do
+            print("  " .. SPELL_SETS[key] .. " put on: " .. (weaponsText(db.weapons[key]) or "no form's weapons"))
+        end
         for _, macro in ipairs(ns.Macros()) do
             print("  " .. macro.name .. ": " .. ns.MacroFormText(macro.form, macro.how))
         end
@@ -896,11 +1005,12 @@ SlashCmdList.BARCONTROL = function(input)
                 found = macro.name
             end
         end
-        local form = choice and tonumber(choice)
         choice = choice and choice:lower()
-        if not found or not (choice == "auto" or choice == "off"
+        local form = choice and (SPELL_SETS[choice] and choice or tonumber(choice))
+        if not found or not (choice == "auto" or choice == "off" or SPELL_SETS[form]
             or (form and form >= 0 and form <= GetNumShapeshiftForms())) then
-            say("usage: /bc macro <name> <0-" .. GetNumShapeshiftForms() .. "|auto|off>; /bc macros lists them")
+            say("usage: /bc macro <name> <0-" .. GetNumShapeshiftForms()
+                .. "|damage|healing|auto|off>; /bc macros lists them")
             return
         end
         if choice == "auto" then

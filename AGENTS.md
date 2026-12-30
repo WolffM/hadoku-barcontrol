@@ -95,6 +95,15 @@ This file is what an agent needs that those do not say.
   or any cat or bear ability (Tiger's Fury's cat comes from `SpellAuraRestrictions`,
   mask 0 but unflagged). Rebuild it when Forever's build changes. A macro's spell is
   looked up by `C_Spell.GetSpellInfo(name).spellID`, the rank known: unseen in game.
+  A spell striking with the weapon (effects 17, 31, 58, 121) is left out: Forever's
+  Lacerate is flagged, mask 0, a bear strike. `SPELL_KINDS` (the user, 2026-12-29:
+  damage and healing spells want different weapons) is damage for school or
+  periodic damage or an enemy target (Hurricane's damage is an area trigger's,
+  effect 179), healing for a heal or periodic heal, following triggered spells
+  three deep (Starfall). Their sets' lines are `/equipslot [] …`: `[]` is the
+  marker that they are Bar Control's, an empty condition being always true.
+  `/bc makemacros` changes the player's bars (`PlaceAction`), so it runs only when
+  typed; checked against the stub only.
 - **The settings canvas is about 680 by 569** (`Blizzard_SettingsPanel.xml`: 920 by
   724, its list 199 wide). A druid's page fills about 550 of it; a new section of
   rows will not fit without a scroll frame, which is why a form's weapons share

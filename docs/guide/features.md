@@ -134,7 +134,24 @@ itself too. The game's own spell tables say which spells those are. It gets
 `/equipslot [form] …` lines, which swap only when you are in a form. A spell you
 can still cast in one of your forms (Moonfire in moonkin form) swaps only from
 the others, and a spell castable in every form (Barkskin) leaves the macro alone.
-Any other macro you can set to a form yourself. The **Macros** page under Bar Control lists every macro with a
+Any other macro you can set to a form yourself.
+
+**Weapons for damage and for healing.** At the top of the Macros page, **Damage
+spells** and **Healing spells** each take weapons of their own, with **Use
+equipped** and **Clear** (or `/bc weapons damage`, `/bc weapons healing`). A
+macro casting a damage spell (Wrath, Moonfire, Entangling Roots, Hurricane) is
+found as **Damage spells**, and one casting a heal (Rejuvenation, Healing Touch)
+as **Healing spells**. The game's own spell data says which: a spell that deals
+damage or is cast on an enemy, or one that heals. Their lines are
+`/equipslot [] 16 …`, which swap at any time, so going from Wrath to a heal in
+caster form changes weapons too. A buff or a cure (Mark of the Wild, Remove
+Curse) is neither, and keeps no form's weapons. Without a set saved, those
+macros get no form's weapons, as before.
+
+**Making the macros.** `/bc makemacros` makes a character macro for each
+human-form spell you know that no macro casts yet, and puts it on your bars
+wherever the spell was, so you press it as before. It says what it made. It
+never does this by itself, and not in combat. The **Macros** page under Bar Control lists every macro with a
 dropdown: **Found** (the form it casts, or leave it alone), **No form**, a form,
 or **Keep weapons out**.
 
@@ -182,6 +199,9 @@ Everything on the settings page can be done from chat.
 | `/bc macro <name> <number>`   | A macro is for that form (0 is no form)                   |
 | `/bc macro <name> off`        | Keeps weapons out of that macro                           |
 | `/bc macro <name> auto`       | Back to the form it casts                                 |
+| `/bc macro <name> damage`     | A macro gets the damage spells' weapons (or `healing`)    |
+| `/bc weapons damage`          | Saves the weapons you have on for damage spells (or `healing`; `off` clears) |
+| `/bc makemacros`              | Makes macros for the human-form spells without one, and puts them on your bars |
 | `/bc reset`                   | Back to the one starting rule                             |
 
 `/barcontrol` works wherever `/bc` does. A form's number is the one `/bc list`

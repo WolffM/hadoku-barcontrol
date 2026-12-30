@@ -139,7 +139,7 @@ state.characterMacros = 1
 slash("macros")
 check("macros lists each with its form", game.printedMatching("^  Charge: Dire Bear Form %(found%)") == 1
     and game.printedMatching("^  Rejuv: No form$") == 1
-    and game.printedMatching("^  Engtangle: No form %(found%)$") == 1
+    and game.printedMatching("^  Engtangle: Damage spells %(found%)$") == 1
     and game.printedMatching("^  Pounce: Leave alone$") == 1)
 check("and the keys taken", game.printedMatching("form keys: F1 Dire Bear Form, F2 Aquatic Form") == 1)
 
@@ -171,13 +171,87 @@ check("a row per macro name", count == 10)
 check("a found form shows as found", game.selected(rows.Growl.dropdown) == "Found: Dire Bear Form")
 check("a macro casting none offers to leave it", game.selected(rows.Pounce.dropdown) == "Found: Leave alone")
 check("one set by hand shows its form", game.selected(rows.Rejuv.dropdown) == "No form")
-check("a caster spell's macro shows no form as found",
-    game.selected(rows.Engtangle.dropdown) == "Found: No form")
+check("a damage spell's macro shows damage spells as found",
+    game.selected(rows.Engtangle.dropdown) == "Found: Damage spells")
 game.choose(rows.Pounce.dropdown, "No form")
 check("choosing a form there rewrites the macro", BarControlDB.macros.Pounce == 0
     and state.macros[7].body:find("/equipslot [form] 16 The Lobotomizer", 1, true) ~= nil)
 game.choose(rows.Pounce.dropdown, "Found: Leave alone")
 check("and found again leaves it clean", state.macros[7].body == before[7])
+
+-- Weapons of their own for damage and for healing spells: those go on at any
+-- time, from no form too, where the other set may be on.
+local staff = game.item(13161, "Trindlehaven Staff")
+local mace = game.item(22394, "Staff of Metanoia")
+state.twoHanded[staff], state.twoHanded[mace] = true, true
+gear(staff, nil)
+slash("weapons damage")
+gear(mace, nil)
+slash("weapons healing")
+check("Entangling Roots gets the damage set, any time", state.macros[4].body == "#showtooltip\n"
+    .. "/equipslot [] 16 Trindlehaven Staff\n"
+    .. "/cast [target=mouseover,harm,nodead][harm,nodead] Entangling Roots")
+check("Rejuvenation, set by hand to no form, keeps no form's", state.macros[8].body:find(caster, 1, true) ~= nil)
+slash("macro rejuv healing")
+check("set to healing spells, it gets the healing set", state.macros[8].body == "#showtooltip\n"
+    .. "/equipslot [] 16 Staff of Metanoia\n"
+    .. "/cast  [target=mouseover,help,nodead][help,nodead][target=player] Rejuvenation")
+slash("macro rejuv auto")
+check("and found by itself as healing too", state.macros[8].body:find("/equipslot [] 16 Staff of Metanoia", 1, true) ~= nil
+    and BarControlDB.macros.Rejuv == nil)
+slash("macros")
+check("the list says what each set puts on", game.printedMatching("^  Healing spells put on: Staff of Metanoia$") == 1)
+check("the page offers both sets", (function()
+    local labels = {}
+    for _, item in ipairs(game.menu(rows.Rejuv.dropdown)) do labels[item.label] = true end
+    return labels["Damage spells"] and labels["Healing spells"]
+end)())
+slash("weapons damage off")
+check("without the damage set, a damage spell's macro is no form's again",
+    state.macros[4].body:find(caster, 1, true) ~= nil)
+slash("weapons healing off")
+slash("macro rejuv 0")
+
+-- /bc makemacros: a macro for each human-form spell known that no macro casts,
+-- put on the bars in place of the spell. Spell ids are the game's (Spells.lua).
+state.spellNames = { [5176] = "Wrath", [8921] = "Moonfire", [339] = "Entangling Roots",
+    [5185] = "Healing Touch", [18960] = "Teleport: Moonglade", [1082] = "Claw", [5177] = "Wrath" }
+state.known = { [5176] = true, [5177] = true, [8921] = true, [339] = true, [5185] = true,
+    [18960] = true, [1082] = true }
+state.actions = { [1] = { "spell", 5177 }, [2] = { "spell", 1082 }, [5] = { "spell", 8921 },
+    [30] = { "spell", 5177 } }
+local macrosBefore = #state.macros
+slash("makemacros")
+local made = {}
+for index = macrosBefore + 1, #state.macros do made[state.macros[index].name] = state.macros[index] end
+check("a macro for each human-form spell known without one", made.Wrath and made.Moonfire
+    and made["Healing Touch"] and made["Teleport: Moongl"] and #state.macros == macrosBefore + 4)
+check("none for a spell a macro casts already, nor a cat ability",
+    made["Entangling Roots"] == nil and made.Claw == nil)
+check("each casts its spell, with the lines of what it is for", made.Wrath.body ==
+    "#showtooltip\n" .. caster .. "/cast Wrath")
+check("the spell's buttons, on every bar, take the macro", state.actions[1][1] == "macro"
+    and state.actions[30][1] == "macro" and state.actions[5][1] == "macro"
+    and GetMacroInfo(state.actions[1][2]) == "Wrath" and GetMacroInfo(state.actions[5][2]) == "Moonfire")
+check("other buttons are left, and nothing is left in hand", state.actions[2][2] == 1082 and state.cursor == nil)
+check("it says what it made", game.printedMatching("made 4 macros: Healing Touch, Moonfire, Teleport: Moonglade, Wrath; 3 buttons") == 1)
+slash("makemacros")
+check("a second time there is nothing to make", game.printedMatching("every human%-form spell you know has a macro already") == 1)
+state.known[5185], state.known[8921] = nil, nil
+for index = #state.macros, macrosBefore + 1, -1 do table.remove(state.macros, index) end
+state.characterMacros = state.characterMacros - 4
+local fill = Constants.MacroConsts.MAX_CHARACTER_MACROS - state.characterMacros - 1
+for n = 1, fill do state.macros[#state.macros + 1] = macro("Filler" .. n, "/say hi") end
+state.characterMacros = state.characterMacros + fill
+slash("makemacros")
+check("without room, it says what it could not make",
+    game.printedMatching("no room for macros of Wrath") == 1)
+for _ = 1, fill + 1 do table.remove(state.macros) end
+state.characterMacros = state.characterMacros - fill - 1
+state.combat = true
+slash("makemacros")
+check("not in combat", game.printedMatching("cannot be made in combat") == 1)
+state.combat = false
 
 -- In combat neither macros nor keys may change: held until it ends.
 state.combat = true

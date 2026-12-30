@@ -65,6 +65,7 @@ return function(root)
     -- state.spellIDs[name] is a known spell's id, as C_Spell.GetSpellInfo gives it.
     C_Spell = {
         GetSpellName = function(id)
+            if state.spellNames and state.spellNames[id] then return state.spellNames[id] end
             local index = id - 1000
             for i, spell in ipairs(state.formSpells or {}) do
                 if spell == id then index = i end
@@ -73,6 +74,9 @@ return function(root)
         end,
         GetSpellInfo = function(name)
             local id = state.spellIDs and state.spellIDs[name]
+            for spell, spellName in pairs(state.spellNames or {}) do
+                if not id and spellName == name and state.known[spell] then id = spell end
+            end
             return id and { name = name, spellID = id }
         end,
     }
@@ -167,6 +171,29 @@ return function(root)
         state.edits = state.edits + 1
         game.fire("UPDATE_MACROS")
         return index
+    end
+    -- state.known[id]: a spell known; state.actions[slot] = { kind, id }.
+    state.known, state.actions = {}, {}
+    C_SpellBook = { IsSpellKnown = function(id) return state.known[id] == true end }
+    function CreateMacro(name, _, body, perCharacter)
+        if state.combat then error("CreateMacro in combat") end
+        assert(perCharacter, "only character macros are made")
+        assert(#name <= 16, "macro names hold 16 characters")
+        state.macros[#state.macros + 1] = { name = name, body = body }
+        state.characterMacros = state.characterMacros + 1
+        game.fire("UPDATE_MACROS")
+        return 120 + state.characterMacros
+    end
+    function GetActionInfo(slot)
+        local action = state.actions[slot]
+        if action then return action[1], action[2] end
+    end
+    function PickupMacro(index) state.cursor = { macro = index } end
+    function PlaceAction(slot)
+        if state.combat then error("PlaceAction in combat") end
+        local held = state.cursor
+        state.cursor = state.actions[slot] and { action = state.actions[slot] } or nil
+        state.actions[slot] = held and held.macro and { "macro", held.macro } or nil
     end
     function GetBindingKey(command) return unpack(state.bindings[command] or {}) end
     function SetOverrideBindingClick(_, _, key, button)
