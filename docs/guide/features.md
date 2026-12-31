@@ -102,9 +102,8 @@ you saved (with its enchant) goes on.
 In a fight the game lets you swap weapons but not an addon by itself: only a
 key or macro you press may. So the swap Bar Control makes on a change of form
 waits for the fight to end, and the form keys and your macros do it in combat
-instead (below). If the game refuses the swap during a fight, Bar Control says
-so once in chat, puts back what it picked up, and puts on the form's weapons when
-the fight ends.
+instead (below). Bar Control never tries a swap of its own in a fight, as the
+game would refuse it: it puts on the form's weapons when the fight ends.
 
 ### The draw sound
 

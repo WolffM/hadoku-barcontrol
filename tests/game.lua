@@ -136,6 +136,7 @@ return function(root)
             return
         end
         if state.refuseEquip or (state.protectedEquip and state.combat) then
+            if state.onBlocked then state.onBlocked() end
             game.fire("ADDON_ACTION_BLOCKED", "BarControl", "PickupInventoryItem()")
             return
         end

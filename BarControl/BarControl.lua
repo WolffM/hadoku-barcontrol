@@ -43,8 +43,6 @@ local combatBlocked      -- this client refuses page changes in combat
 local warnedBlocked
 local equipping          -- a weapon swap is in flight, for the blocked check
 local weaponsHeld        -- swap the weapons once combat ends
-local equipBlocked       -- this client refuses weapon swaps in combat
-local warnedEquip
 local swapTurn = 0       -- bumped by each change of form; a retry of an older one stops
 local missingSaid        -- the turn whose missing weapons were said
 local heldDead           -- swap the weapons once alive again
@@ -285,7 +283,10 @@ local function equipWeapons(turn, tries)
         heldDead = true
         return
     end
-    if equipBlocked and InCombatLockdown() then
+    -- The game refuses an addon's swap in combat, every time (ItemRack's
+    -- ItemRackEquip.lua says so too): trying drew ADDON_ACTION_BLOCKED, which
+    -- BugSack sounds as an error (2026-12-30). The form keys and macros swap then.
+    if InCombatLockdown() then
         trace("swap: held for combat")
         weaponsHeld = true
         return
@@ -1024,18 +1025,8 @@ function handlers.ADDON_ACTION_BLOCKED(name, func)
         return
     end
     if equipping then
-        trace(("blocked: %s%s"):format(tostring(func), InCombatLockdown() and ", in combat" or ""))
         -- Out of combat a refusal is for the moment only: tried again next pass.
-        if not InCombatLockdown() then
-            return
-        end
-        equipBlocked = true
-        weaponsHeld = true
-        if not warnedEquip then
-            warnedEquip = true
-            say("this client blocks weapon swaps in combat (" .. tostring(func)
-                .. "); a form's weapons will go on when combat ends.")
-        end
+        trace(("blocked: %s"):format(tostring(func)))
         return
     end
     if not attempting then

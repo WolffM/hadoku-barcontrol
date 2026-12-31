@@ -214,18 +214,20 @@ check("alive again, the form's weapons go on",
 fire("PLAYER_ALIVE")
 check("an alive event with nothing held swaps nothing", #state.timers == 0)
 
--- A client that refuses swaps in combat: put back, said once, done after combat.
+-- The game refuses an addon's swap in combat: never tried then, done after.
 gear(reaper, nil, sword, shield)
 shift(1)
 state.protectedEquip, state.combat = true, true
+local blocked = 0
+local onBlocked = function() blocked = blocked + 1 end
+state.onBlocked = onBlocked
 shift(2)
-check("refused in combat: nothing changes", state.equipped[16] == reaper)
-check("the picked-up weapon is put back", state.cursor == nil and bagsHold(sword))
-check("the refusal is said", game.printedMatching("blocks weapon swaps") == 1)
 shift(1)
 shift(2)
-check("not tried again in combat", game.printedMatching("blocks weapon swaps") == 1
-    and state.equipped[16] == reaper)
+check("in combat nothing is tried", state.equipped[16] == reaper and state.cursor == nil
+    and bagsHold(sword) and blocked == 0)
+check("nor said", game.printedMatching("blocks weapon swaps") == 0)
+state.onBlocked = nil
 state.combat = false
 fire("PLAYER_REGEN_ENABLED")
 game.settle()
