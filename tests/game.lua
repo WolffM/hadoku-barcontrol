@@ -22,11 +22,12 @@ return function(root)
         twoHanded = {},     -- [link] = true: equipping it empties the off hand
         cursor = nil,       -- { link = ..., bag = ..., slot = ... } or { link = ..., inv = ... }
         timers = {},
-        macros = {},        -- { name =, body = } each; account macros, then character ones
+        macros = {},        -- { name =, body =, icon = } each; account macros, then character ones
         characterMacros = 0, -- how many of the last are the character's
-        bindings = {},      -- [command] = { key, ... }
-        overrides = {},     -- [key] = button name: Bar Control's override bindings
         edits = 0,          -- EditMacro calls
+        class = "DRUID",
+        spellbook = {},     -- [name] = true: a spell C_Spell.PickupSpell finds
+        actions = {},       -- [slot] = { kind, id }
     }
     local eventFrame
     local frames = {}
@@ -62,33 +63,19 @@ return function(root)
         return 1, false, true, state.formSpells and state.formSpells[index] or 1000 + index
     end
     -- state.formNames[index] names a form; otherwise "Form1001" and so on.
-    -- state.spellIDs[name] is a known spell's id, as C_Spell.GetSpellInfo gives it.
     C_Spell = {
-        -- state.secretCooldowns: in combat, the numbers are secret, as the game's.
-        GetSpellCooldown = function(name)
-            local until_ = state.cooldowns and state.cooldowns[name]
-            if state.secretCooldowns then
-                return { startTime = game.SECRET, duration = game.SECRET, isActive = until_ ~= nil }
-            end
-            return { startTime = until_ and until_ - 1.5 or 0, duration = until_ and 1.5 or 0,
-                isActive = until_ ~= nil }
-        end,
         GetSpellName = function(id)
-            if state.spellNames and state.spellNames[id] then return state.spellNames[id] end
             local index = id - 1000
             for i, spell in ipairs(state.formSpells or {}) do
                 if spell == id then index = i end
             end
             return state.formNames and state.formNames[index] or ("Form" .. id)
         end,
-        GetSpellInfo = function(name)
-            local id = state.spellIDs and state.spellIDs[name]
-            for spell, spellName in pairs(state.spellNames or {}) do
-                if not id and spellName == name and state.known[spell] then id = spell end
-            end
-            return id and { name = name, spellID = id }
+        PickupSpell = function(name)
+            if state.spellbook[name] then state.cursor = { spell = name } end
         end,
     }
+    function UnitClass() return "Class", state.class end
     function IsMounted() return state.mounted end
     function IsStealthed() return state.stealthed end
     SlashCmdList = {}
@@ -109,7 +96,8 @@ return function(root)
     function IsInventoryItemLocked(slot)
         return state.equipped[slot] ~= nil and state.locked[state.equipped[slot]] == true
     end
-    function CursorHasItem() return state.cursor ~= nil end
+    function CursorHasItem() return state.cursor ~= nil and state.cursor.link ~= nil end
+    function CursorHasSpell() return state.cursor ~= nil and state.cursor.spell ~= nil end
     function ClearCursor() state.cursor = nil end
     C_Container = {
         GetContainerNumSlots = function() return 16 end,
@@ -141,7 +129,7 @@ return function(root)
             return
         end
         if state.refuseEquip or (state.protectedEquip and state.combat) then
-            if state.onBlocked then state.onBlocked() end
+            state.blocked = (state.blocked or 0) + 1
             game.fire("ADDON_ACTION_BLOCKED", "BarControl", "PickupInventoryItem()")
             return
         end
@@ -176,7 +164,7 @@ return function(root)
     end
     function GetMacroInfo(index)
         local macro = macroAt(index)
-        if macro then return macro.name, 134400, macro.body end
+        if macro then return macro.name, macro.icon or 134400, macro.body end
     end
     function EditMacro(index, name, _, body)
         if state.combat then error("EditMacro in combat") end
@@ -186,67 +174,39 @@ return function(root)
         game.fire("UPDATE_MACROS")
         return index
     end
-    -- state.known[id]: a spell known; state.actions[slot] = { kind, id }.
-    state.known, state.actions = {}, {}
-    C_SpellBook = { IsSpellKnown = function(id) return state.known[id] == true end }
-    function CreateMacro(name, _, body, perCharacter)
-        if state.combat then error("CreateMacro in combat") end
-        assert(perCharacter, "only character macros are made")
-        assert(#name <= 16, "macro names hold 16 characters")
-        state.macros[#state.macros + 1] = { name = name, body = body }
-        state.characterMacros = state.characterMacros + 1
+    -- Deleting a macro: the buttons that held it go empty, the macros after it
+    -- move down one, as the game numbers them.
+    function DeleteMacro(index)
+        if state.combat then error("DeleteMacro in combat") end
+        local account = #state.macros - state.characterMacros
+        local position = index <= account and index or account + index - 120
+        table.remove(state.macros, position)
+        if index > account then state.characterMacros = state.characterMacros - 1 end
+        for slot, action in pairs(state.actions) do
+            if action[1] == "macro" and action[2] == index then
+                state.actions[slot] = nil
+            elseif action[1] == "macro" and action[2] > index and (action[2] > 120) == (index > 120) then
+                action[2] = action[2] - 1
+            end
+        end
         game.fire("UPDATE_MACROS")
-        return 120 + state.characterMacros
     end
     function GetActionInfo(slot)
         local action = state.actions[slot]
         if action then return action[1], action[2] end
     end
-    function PickupMacro(index) state.cursor = { macro = index } end
+    -- Placing what is in hand: the button's old action is picked up in turn.
     function PlaceAction(slot)
         if state.combat then error("PlaceAction in combat") end
         local held = state.cursor
         state.cursor = state.actions[slot] and { action = state.actions[slot] } or nil
-        state.actions[slot] = held and held.macro and { "macro", held.macro } or nil
+        state.actions[slot] = held and held.spell and { "spell", held.spell } or nil
     end
-    -- state.overrideHides: a key Bar Control overrides reads as unbound, in
-    -- case the client answers so.
-    -- A secret value: comparing it errors, as in the game.
-    game.SECRET = setmetatable({}, { __lt = function() error("attempt to compare a secret number value") end,
-        __le = function() error("attempt to compare a secret number value") end })
-    function issecretvalue(value) return value == game.SECRET end
 
     -- state.muted[file] = true while muted.
     state.muted = {}
     function MuteSoundFile(file) state.muted[file] = true end
     function UnmuteSoundFile(file) state.muted[file] = nil end
-
-    function GetBindingKey(command)
-        local keys = {}
-        for _, key in ipairs(state.bindings[command] or {}) do
-            if not (state.overrideHides and state.overrides[key]) then keys[#keys + 1] = key end
-        end
-        return unpack(keys)
-    end
-    function SetOverrideBindingClick(_, _, key, button)
-        if state.combat then error("SetOverrideBindingClick in combat") end
-        state.overrides[key] = button
-    end
-    function ClearOverrideBindings()
-        if state.combat then error("ClearOverrideBindings in combat") end
-        state.clears = (state.clears or 0) + 1
-        state.overrides = {}
-    end
-    function game.body(name)
-        for _, macro in ipairs(state.macros) do
-            if macro.name == name then return macro.body end
-        end
-    end
-    -- What the key's button would run.
-    function game.keyMacro(key)
-        local button = state.overrides[key] and _G[state.overrides[key]]
-        return button and button.attributes.macrotext
-    end
 
     C_Timer = { After = function(_, fn) state.timers[#state.timers + 1] = fn end }
     function game.runTimers()
@@ -264,16 +224,11 @@ return function(root)
 
     -- Any method a widget is asked for exists and does nothing, except the few
     -- the tests read back.
-    local function widget(kind, template, name)
-        local w = { kind = kind, template = template, name = name, scripts = {}, shown = true,
-            attributes = {} }
-        function w:SetAttribute(key, value) self.attributes[key] = value end
-        function w:GetName() return self.name end
+    local function widget(kind, template)
+        local w = { kind = kind, template = template, scripts = {}, shown = true }
         function w:Show() self.shown = true end
         function w:Hide() self.shown = false end
-        if template == "ScrollFrameTemplate" then w.ScrollBar = widget("ScrollBar") end
         function w:SetScript(name, fn) self.scripts[name] = fn end
-        function w:HookScript(name, fn) self.scripts[name] = fn end
         function w:SetupMenu(build) self.menu = build end
         function w:SetText(text) self.text = text end
         function w:SetShown(shown) self.shown = shown end
@@ -287,15 +242,14 @@ return function(root)
     end
 
     -- The addon's first frame is the one it listens for events on.
-    function CreateFrame(kind, name, _, template)
+    function CreateFrame(kind, _, _, template)
         if not eventFrame then
             eventFrame = { events = {} }
             function eventFrame:RegisterEvent(event) self.events[event] = true end
             function eventFrame:SetScript(_, fn) self.script = fn end
             return eventFrame
         end
-        local w = widget(kind, template, name)
-        if name then _G[name] = w end
+        local w = widget(kind, template)
         frames[#frames + 1] = w
         return w
     end
@@ -306,9 +260,6 @@ return function(root)
             return { GetID = function() return 42 end }
         end,
         RegisterAddOnCategory = function() game.settings.registered = true end,
-        RegisterCanvasLayoutSubcategory = function(_, panel, name)
-            game.settings.subpanel, game.settings.subname = panel, name
-        end,
         OpenToCategory = function(id) game.settings.opened = id end,
     }
 

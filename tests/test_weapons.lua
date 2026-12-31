@@ -92,9 +92,6 @@ state.form = 2
 game.settle()
 check("a form seen only after its event still swaps",
     state.equipped[16] == sword and state.equipped[17] == shield)
-local traced = table.concat(BarControlDB.trace, "\n")
-check("the trace says how the change was seen", traced:find("1 %-> 2 %(read after its event%)") ~= nil)
-check("and what each slot did", traced:find("slot 17: nil %-> 12602 from bag 0/") ~= nil)
 
 -- A form with nothing saved leaves the weapons; so does the event with no change.
 shift(3)
@@ -140,8 +137,7 @@ step(2)
 for _ = 1, 39 do game.runTimers() end
 check("39 retries in, it still tries", #state.timers == 1)
 game.settle()
-check("a lock that never clears is given up", #state.timers == 0 and state.equipped[16] == reaper
-    and BarControlDB.trace[#BarControlDB.trace]:find("given up") ~= nil)
+check("a lock that never clears is given up", #state.timers == 0 and state.equipped[16] == reaper)
 state.locked[sword] = nil
 
 -- Mid-cast (mounting from cat form): nothing is tried until the cast ends.
@@ -151,21 +147,18 @@ state.casting = true
 step(2)
 for _ = 1, 5 do game.runTimers() end
 check("nothing is tried while casting", state.equipped[16] == reaper and state.cursor == nil
-    and BarControlDB.trace[#BarControlDB.trace]:find("casting") ~= nil)
+    and #state.timers == 1)
 state.casting = false
 game.settle()
 check("the swap follows the cast", state.equipped[16] == sword and state.equipped[17] == shield)
 
--- Refused out of combat (the game, mid-mount, on 2026-12-29): tried again, and
--- not taken for a client that blocks swaps in combat.
+-- Refused out of combat (the game, mid-mount, on 2026-12-29): tried again.
 shift(1)
 gear(reaper, nil, sword, shield)
 state.refuseEquip = true
 step(2)
 check("a refusal puts the weapon back", state.equipped[16] == reaper and state.cursor == nil
     and bagsHold(sword))
-check("it is traced", table.concat(BarControlDB.trace, "\n"):find("blocked: PickupInventoryItem") ~= nil)
-check("and not said as a combat block", game.printedMatching("blocks weapon swaps") == 0)
 state.refuseEquip = false
 game.settle()
 check("the next pass takes", state.equipped[16] == sword and state.equipped[17] == shield)
@@ -218,16 +211,13 @@ check("an alive event with nothing held swaps nothing", #state.timers == 0)
 gear(reaper, nil, sword, shield)
 shift(1)
 state.protectedEquip, state.combat = true, true
-local blocked = 0
-local onBlocked = function() blocked = blocked + 1 end
-state.onBlocked = onBlocked
+state.blocked = 0
 shift(2)
 shift(1)
 shift(2)
 check("in combat nothing is tried", state.equipped[16] == reaper and state.cursor == nil
-    and bagsHold(sword) and blocked == 0)
+    and bagsHold(sword) and state.blocked == 0)
 check("nor said", game.printedMatching("blocks weapon swaps") == 0)
-state.onBlocked = nil
 state.combat = false
 fire("PLAYER_REGEN_ENABLED")
 game.settle()
@@ -249,30 +239,6 @@ check("nothing on: nothing saved", BarControlDB.weapons[2] == nil
     and game.printedMatching("no weapons on to save") == 1)
 slash("list")
 check("list shows what a form puts on", game.printedMatching("^  form 1 .*, puts on Arcanite Reaper$") == 1)
-check("the trace keeps the last 150 steps", #BarControlDB.trace == 150)
-
--- Mashing a key: a refused cast and its error, again and again, are counted.
-local before = #BarControlDB.trace
-for _ = 1, 5 do
-    fire("UNIT_SPELLCAST_FAILED", "player", "guid", 1001)
-    fire("UI_ERROR_MESSAGE", 50, "Not enough energy")
-end
-local steps = BarControlDB.trace
-check("a repeated pair is counted, not written again", #steps == before
-    and steps[#steps - 1]:find("cast failed: .* x5$") ~= nil and steps[#steps]:find("game error: Not enough energy x5$") ~= nil)
-fire("UI_ERROR_MESSAGE", 50, "Something else")
-check("a new step is written as before", steps[#steps]:find("^%S+ game error: Something else$") ~= nil)
-
--- /bc mark keeps the last 60 steps apart, with a note, five marks at most.
-slash("mark Cat Didn't shift")
-local mark = BarControlDB.marks[1]
-check("a mark keeps the last 60 steps and the note as typed", #mark.steps == 60
-    and mark.steps[60] == steps[#steps] and mark.note == "Cat Didn't shift")
-check("and says so", game.printedMatching("marked: the last 60 steps are kept %(1 of 5") == 1)
-for _ = 1, 3 do fire("UI_ERROR_MESSAGE", 50, "push " .. _) end
-check("newer steps leave it as it was", BarControlDB.marks[1].steps[60] == mark.steps[60])
-for _ = 1, 5 do slash("mark") end
-check("five marks at most, the oldest dropped", #BarControlDB.marks == 5 and BarControlDB.marks[1].note == nil)
 slash("reset")
 check("reset clears the weapons", next(BarControlDB.weapons) == nil)
 

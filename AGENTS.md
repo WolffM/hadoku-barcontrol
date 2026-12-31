@@ -40,98 +40,46 @@ This file is what an agent needs that those do not say.
   `DropdownButton` with `WowStyle1DropdownTemplate`, `SetupMenu`, `CreateRadio`.
   The stand-in answers any method name, so a call the client lacks passes the
   tests and breaks in game. Try a new one in game.
-- **A form's weapons are swapped as the game's Equipment Manager swaps, unseen in
-  game.** `C_Container.PickupContainerItem` then `PickupInventoryItem` on slot 16 or
-  17, as `EquipmentManager.lua` does; main hand first, and the off hand waits when
-  it does. The swap waits 0.1 s (the user's choice; it was 0.5) after `UPDATE_SHAPESHIFT_FORM` and is for the form
-  held then (`SETTLE_SECONDS`): on 2026-12-29 the user's druid, going bear to cat,
-  ended in caster form, likely from a swap fired on the moment of no form between
-  the two. Not confirmed: the weapons saved were not yet on disk. The same day bear
-  to caster form left the bear's weapon on, cause unknown. Now the form is read again
-  0.1 s after each `UPDATE_SHAPESHIFT_FORM` (in case the event comes before the
-  game has the new form), and `BarControlDB.trace` keeps the last 40 steps: each
-  change of form and how it was seen, what each slot did, and the equipment
-  changes and game errors within 3 s of a swap. Read it in the saved file when a
-  swap does not happen, and drop the trace once swaps are seen working. Never `ClearCursor` before a swap: an item the player holds is theirs,
-  so the swap waits for it (`C_Timer` retries, 40 at 0.25 s). It waits too while
-  casting (`UnitCastingInfo`). Each pass tries one slot and the next pass checks it
-  took: the trace of 2026-12-29 showed the game refuse a swap mid-mount (left in
-  hand, `ADDON_ACTION_BLOCKED` out of combat) and say "You can't do that right now"
-  to both hands in one instant, where the addon had counted each try as done. A
-  block out of combat is only retried; only in combat does it hold swaps till
-  combat ends. Nothing is tried while dead (`UnitIsDeadOrGhost`): each retry drew
-  "You can't do that when you're dead" on 2026-12-29; `PLAYER_ALIVE` and
-  `PLAYER_UNGHOST` start the swap again. In combat an addon's own pickup is
-  refused even for weapons: ItemRack 4.60 on Forever says so
-  (`ItemRackEquip.lua`, "Ordinary Lua transactions cannot perform protected
-  pickups during combat, even for weapons") and swaps weapons in combat only from
-  a secure key the player presses. The player can swap in combat; event-driven
-  code cannot. Only main and off
-  hand are saved, never ranged (a bow kept with a form would undo an upgrade; the
-  agent's choice, 2026-12-29). Whether this client lets an addon swap weapons in
-  combat is unknown: it tries, and on `ADDON_ACTION_BLOCKED` holds the swap until
-  `PLAYER_REGEN_ENABLED`, as for pages. That a swap fired from
-  `UPDATE_SHAPESHIFT_FORM` goes through at all is not yet seen.
-- **In combat, weapons swap only from a key or macro, so Bar Control writes them,
-  unseen in game.** The user asked on 2026-12-29 for no macros of their own to
-  write: the stance bar's keys (`SHAPESHIFTBUTTON<n>`) are overridden
-  (`SetOverrideBindingClick`) to `SecureActionButtonTemplate` buttons of type
-  `macro` (`/equipslot [form:n]` no form's weapons, `/equipslot [noform:n]` the
-  form's, `/cast` the form), and every macro for a form gets `/equipslot` lines,
-  rewritten at login, `/reload` (`PLAYER_ENTERING_WORLD`, `UPDATE_MACROS`) and on a
-  change. Only lines matching `MANAGED` are touched, and a macro for no form here
-  is left whole (account macros are shared). Unseen: that `/equipslot` with a form
-  condition swaps in combat on Forever, that the condition reads the form before
-  the cast in the same press, and that an override binding click fires the button
-  once (`RegisterForClicks("AnyUp", "AnyDown")`, as `SecureActionButton_OnClick`
-  picks down or up by `ActionButtonUseKeyDown`). `tests/test_macros.lua` uses the
-  user's druid's own macros (`WTF/Account/<account>/macros-cache.txt`).
-- **Which druid spells leave a form is the game's tables, `Spells.lua`, never a
-  list by hand.** `tools/build_spells.py` writes it: druid spells (`SkillLineAbility`
-  `ClassMask` 1024) flagged not while shapeshifted (`SpellMisc` `Attributes_0`
-  0x10000), with `SpellShapeshift.ShapeshiftMask_0`, a form's bit being
-  1 << (form id - 1) from its spell's aura 36 (`SpellEffect`). On build 71619 it
-  holds Entangling Roots, the heals and Moonfire, and not Barkskin, Nature's Grasp
-  or any cat or bear ability (Tiger's Fury's cat comes from `SpellAuraRestrictions`,
-  mask 0 but unflagged). Rebuild it when Forever's build changes. A macro's spell is
-  looked up by `C_Spell.GetSpellInfo(name).spellID`, the rank known: unseen in game.
-  A spell striking with the weapon (effects 17, 31, 58, 121) is left out: Forever's
-  Lacerate is flagged, mask 0, a bear strike. `SPELL_KINDS` (the user, 2026-12-29:
-  damage and healing spells want different weapons) is damage for school or
-  periodic damage or an enemy target (Hurricane's damage is an area trigger's,
-  effect 179), healing for a heal or periodic heal, following triggered spells
-  three deep (Starfall). Their sets' lines are `/equipslot [] …`: `[]` is the
-  marker that they are Bar Control's, an empty condition being always true.
-  `/bc makemacros` changes the player's bars (`PlaceAction`), so it runs only when
-  typed; seen working on 2026-12-29 (15 macros made). No form's lines are `[]`, any
-  time, or `[noform:…]` for the forms the spell can be cast in: the user, the same
-  day, "it should work even if not coming from a form".
+- **A form's weapons are swapped as the game's Equipment Manager swaps.**
+  `C_Container.PickupContainerItem` then `PickupInventoryItem` on slot 16 or 17, as
+  `EquipmentManager.lua` does; main hand first, and the off hand waits when it does.
+  Seen working in game, out of combat, on 2026-12-29 and 30. The swap waits 0.1 s (the
+  user's choice; it was 0.5) after `UPDATE_SHAPESHIFT_FORM` and is for the form held
+  then (`SETTLE_SECONDS`): going bear to cat, the game reports no form for a moment,
+  and a swap then left the druid in caster form. The form is also read again 0.1 s
+  after each event, as bear to caster once left the bear's weapon on. Never
+  `ClearCursor` before a swap: an item the player holds is theirs, so the swap waits
+  for it (`C_Timer` retries, 40 at 0.25 s). It waits too while casting
+  (`UnitCastingInfo`). Each pass tries one slot and the next pass checks it took: the
+  game refused a swap mid-mount (`ADDON_ACTION_BLOCKED` out of combat, retried) and
+  said "You can't do that right now" to both hands in one instant. Nothing is tried
+  while dead (`UnitIsDeadOrGhost`): each retry drew "You can't do that when you're
+  dead"; `PLAYER_ALIVE` and `PLAYER_UNGHOST` start the swap again. Only main and off
+  hand are saved, never ranged (a bow kept with a form would undo an upgrade).
+- **Nothing swaps in combat, by design.** An addon's own pickup is refused then, even
+  for weapons (ItemRack 4.60's `ItemRackEquip.lua`; BugSack caught the
+  `ADDON_ACTION_BLOCKED` on 2026-12-30), so the swap is held to `PLAYER_REGEN_ENABLED`
+  and never tried. A secure key or macro may swap in combat, and development did
+  (the stance keys overridden to macro buttons, `/equipslot` lines written into every
+  macro, `/bc makemacros`), but **a weapon swap in combat starts the GCD here**: in
+  the user's traces of 2026-12-30 a swap in combat was followed by "not ready yet" on
+  the next cast, Cat Form or Rejuvenation, about 1.5 s after the swap and after the
+  last spell's GCD had ended; a press with nothing to swap cast at once, and out of
+  combat a swap cost nothing. The user then had it all taken out ("it's nonsense").
+  `cleanOldMacros` takes the old lines (`OLD_LINE`) out of every macro once per
+  character (`db.macrosCleaned`), and deletes the character macros `/bc makemacros`
+  made, a druid's of its exact shape, putting the spell back on their buttons: the
+  user chose deleting. Seen only in the stub.
+- **Forever has secret values.** In combat some numbers the game gives an addon are
+  secret (a spell's cooldown), and comparing one errors ("attempt to compare a secret
+  number value", BugSack, 2026-12-30). Check `issecretvalue` before arithmetic on
+  what the game gives in combat; a cooldown's `isActive` never is. An empty slot's
+  `GetInventoryItemID` gives no value, not nil: `tostring()` of it errors.
 - **The weapon draw sound is muted outright, not around a swap** (`DRAW_SOUNDS`,
-  `ns.ApplyDrawSound`, `db.drawSound` to have it back). The swaps run in macros and
-  form keys, where no code of Bar Control's runs. The files are the `Material` table's
-  unsheathe kits through `SoundKitEntry` (build 71619). Unseen in the game: that
-  `MuteSoundFile` exists in this client (its API docs list no sound functions) and
-  that the sound the user heard is among these.
-- **The trace notes each form key's press** (`ns.KeyPressed`, a `PreClick` hook on the
-  key's own button): mounted, form, the form spell's cooldown, then the casts, failures
-  and errors of the next 3 seconds. The user, 2026-12-30: mount to cat sometimes takes
-  more than a GCD since the keys came, the sequence not yet pinned down. The secure
-  button acts on one of key down or up only (`SecureActionButton_OnClick`'s
-  `clickAction`), so a press is not run twice. An empty slot's `GetInventoryItemID`
-  gives no value, not nil: BugSack caught `tostring()` of it the same day.
-  Every cast, failure and error of the player's is traced too (80 steps), with the
-  spell's cooldown. **Forever has secret values**: in combat a cooldown's numbers
-  are secret, and comparing one errors ("attempt to compare a secret number value",
-  BugSack, 2026-12-30). Check `issecretvalue` before any arithmetic on what the game
-  gives in combat; `isActive` is never secret. A step repeating one of the last two is
-  counted (` x5`), and the trace keeps 150. `/bc mark [note]` copies the last 60 into
-  `db.marks` (five kept), so the user need not reload at once: read the marks first.
-- **The form keys are bound again only on a change** (`SetKeys`, a signature of
-  forms, keys and macro text). `UPDATE_SHAPESHIFT_FORMS` fires on changing form; binding
-  then, while F3 was held, sent its key-up to the new binding and cast Cat Form twice:
-  the user saw "That ability isn't ready yet" and lag entering cat form (2026-12-29;
-  the mechanism is inferred, not traced). A key Bar Control holds may read as unbound
-  through `GetBindingKey`; the last keys bound are kept then.
+  `ns.ApplyDrawSound`, `db.drawSound` to have it back): the user, 2026-12-29. The
+  files are the `Material` table's unsheathe kits through `SoundKitEntry` (build
+  71619). Unseen in the game: that `MuteSoundFile` exists in this client (its API docs
+  list no sound functions) and that the sound the user heard is among these.
 - **The settings canvas is about 680 by 569** (`Blizzard_SettingsPanel.xml`: 920 by
   724, its list 199 wide). A druid's page fills about 550 of it; a new section of
   rows will not fit without a scroll frame, which is why a form's weapons share

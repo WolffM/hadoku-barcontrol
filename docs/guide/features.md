@@ -1,9 +1,9 @@
 # Features
 
 Bar Control changes the page of your main action bar when something happens,
-and can put on the weapons you chose for a form when you enter it, in combat too
-through your form keys and macros. Everything
-here is set per character, so a druid and a warrior keep their own rules.
+and can put on the weapons you chose for a form when you enter it, out of
+combat. Everything here is set per character, so a druid and a warrior keep
+their own rules.
 
 ## Rules
 
@@ -99,84 +99,23 @@ you saved (with its enchant) goes on.
 
 ### In combat
 
-In a fight the game lets you swap weapons but not an addon by itself: only a
-key or macro you press may. So the swap Bar Control makes on a change of form
-waits for the fight to end, and the form keys and your macros do it in combat
-instead (below). Bar Control never tries a swap of its own in a fight, as the
-game would refuse it: it puts on the form's weapons when the fight ends.
+Bar Control never swaps in a fight. The game refuses an addon's swap then, and in
+this game a weapon swap in combat starts the global cooldown, so the spell you
+cast next would be refused. Shift in a fight and your form's weapons go on as
+soon as it ends.
+
+Earlier test versions swapped in combat through the stance bar keys and lines
+added to your macros. They are gone: the first login after the update takes
+those lines out of every macro, and deletes the macros `/bc makemacros` made,
+putting each spell back on the buttons the macro held. It says in chat what it
+changed, and does it once per character.
 
 ### The draw sound
 
 Every swap plays the sound of drawing the weapon put on. Bar Control mutes that
 sound from the start, so swaps are quiet; you then hear no draw when you take
-your weapons out in a fight either. Untick **Mute the weapon draw sound** on the
+your weapons out yourself either. Untick **Mute the weapon draw sound** on the
 settings page, or type `/bc drawsound on`, to have it back.
-
-## Form keys and macros
-
-Once any form has weapons, Bar Control makes them go on in combat too.
-
-**The form keys.** The keys bound to the stance bar (Key Bindings > Action Bars,
-Stance Bar Button 1 and on) press buttons of Bar Control's own while it is
-loaded. Each shifts into its form as the stance button does, putting on that
-form's weapons first. Pressed in the form, it leaves it for no form, and puts on
-no form's weapons. A form with nothing saved just shifts. Clicking the stance bar
-with the mouse is still the game's own button, so its swap waits for a fight to
-end.
-
-**Your macros.** Each macro gets an `/equipslot` line for each weapon of the form
-it is for, just before the line that casts it:
-
-```
-#showtooltip Feral Charge
-/equipslot [noform:3] 16 The Unstoppable Force
-/cast [noform:3] Cat Form; Feral Charge
-```
-
-A macro that casts a form is for that form, found by itself. A macro that casts
-a druid spell that cannot be cast in a form, such as Entangling Roots or
-Rejuvenation, takes you out of the form, so it is for **No form**, found by
-itself too. The game's own spell tables say which spells those are. It gets
-`/equipslot [] …` lines, which swap any time: in caster form with a form's
-weapon still on, they put no form's back. A spell you can still cast in one of
-your forms (Faerie Fire in cat and bear) gets `[noform:1/3]`, so it never swaps
-there, and a spell castable in every form (Barkskin) leaves the macro alone.
-A bare `#showtooltip` would then show the weapon, so it names the spell cast:
-`#showtooltip Rejuvenation`, or for a macro of two spells their conditions
-(`#showtooltip [combat] Rebirth; Revive`), without the target's if all would not
-fit in 255 characters.
-Any other macro you can set to a form yourself.
-
-**Weapons for damage and for healing.** At the top of the Macros page, **Damage
-spells** and **Healing spells** each take weapons of their own, with **Use
-equipped** and **Clear** (or `/bc weapons damage`, `/bc weapons healing`). A
-macro casting a damage spell (Wrath, Moonfire, Entangling Roots, Hurricane) is
-found as **Damage spells**, and one casting a heal (Rejuvenation, Healing Touch)
-as **Healing spells**. The game's own spell data says which: a spell that deals
-damage or is cast on an enemy, or one that heals. Their lines are
-`/equipslot [] 16 …`, which swap at any time, so going from Wrath to a heal in
-caster form changes weapons too. A buff or a cure (Mark of the Wild, Remove
-Curse) is neither, and keeps no form's weapons. Without a set saved, those
-macros get no form's weapons, as before.
-
-**Making the macros.** `/bc makemacros` makes a character macro for each
-human-form spell you know that no macro casts yet, and puts it on your bars
-wherever the spell was, so you press it as before. It says what it made. It
-never does this by itself, and not in combat. The **Macros** page under Bar Control lists every macro with a
-dropdown: **Found** (the form it casts, or leave it alone), **No form**, a form,
-or **Keep weapons out**.
-
-The lines are rewritten at every login and `/reload`, and when a form's weapons
-or a macro's choice change, so they always name the weapons saved now. Bar
-Control only ever adds, changes or removes lines of that exact shape; the rest of
-the macro is yours. A macro of a form this character does not have is left as it
-is, so a shared macro of another character keeps that character's lines. A macro
-with no room left (macros hold 255 characters) is left and named in chat.
-Macros are kept by name: two macros of one name share a choice.
-
-Neither macros nor keys can change in a fight: a change made then is done when
-it ends. The keys are bound again only when your forms, keys or weapons change,
-never on a mere change of form.
 
 ## Settings page
 
@@ -188,8 +127,7 @@ It has two parts. **When this happens** has a row for each rule above.
 weapons it puts on, and the **Use equipped** and **Clear** buttons. A choice
 takes effect at once: there is nothing to save or apply.
 
-Under it, the **Macros** page has a dropdown per macro (see above), and says which
-keys Bar Control has taken.
+At the top right, **Mute the weapon draw sound** (see above).
 
 It does not show which page the bar is on now; `/bc list` does.
 
@@ -207,15 +145,7 @@ Everything on the settings page can be done from chat.
 | `/bc form <number> off`       | Sends that form back to the `shapeshift` rule             |
 | `/bc weapons <number>`        | Saves the weapons you have on for that form               |
 | `/bc weapons <number> off`    | That form leaves your weapons alone again                 |
-| `/bc macros`                  | Lists every macro, the form it is for, and the keys taken |
-| `/bc macro <name> <number>`   | A macro is for that form (0 is no form)                   |
-| `/bc macro <name> off`        | Keeps weapons out of that macro                           |
-| `/bc macro <name> auto`       | Back to the form it casts                                 |
-| `/bc macro <name> damage`     | A macro gets the damage spells' weapons (or `healing`)    |
-| `/bc weapons damage`          | Saves the weapons you have on for damage spells (or `healing`; `off` clears) |
-| `/bc makemacros`              | Makes macros for the human-form spells without one, and puts them on your bars |
 | `/bc drawsound <on\|off>`     | Plays the weapon draw sound again, or mutes it            |
-| `/bc mark [note]`             | Right after something went wrong: keeps the last steps Bar Control noted, for a bug report |
 | `/bc reset`                   | Back to the one starting rule                             |
 
 `/barcontrol` works wherever `/bc` does. A form's number is the one `/bc list`

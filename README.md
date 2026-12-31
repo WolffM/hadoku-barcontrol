@@ -32,7 +32,6 @@ remembered, so later runs are just `tools/install.sh`.
 | -------------------- | ------------------------------- |
 | `tools/install.sh`   | Copy the addon into the game    |
 | `tests/run_tests.sh` | Run every test                  |
-| `python3 -I tools/build_spells.py` | Rewrite `BarControl/Spells.lua` from the game's spell tables |
 
 What each rule does is in [features.md](docs/guide/features.md); how the parts
 fit together is in [contributing.md](docs/guide/contributing.md).

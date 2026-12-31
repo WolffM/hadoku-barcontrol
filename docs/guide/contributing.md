@@ -24,16 +24,14 @@ lists them.
 | Path                        | What it is                                                                                  |
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `BarControl/BarControl.toc` | What the game reads first: the addon's name, its files in order, what it saves               |
-| `BarControl/Spells.lua`     | Written by `tools/build_spells.py`: the druid spells that take the druid out of a form, and the forms' bits |
-| `BarControl/BarControl.lua` | The rules, the game events that fire them, the change of page itself, a form's weapon swap, and the `/bc` commands |
+| `BarControl/BarControl.lua` | The rules, the game events that fire them, the change of page itself, a form's weapon swap, the one-time cleanup of old macros, and the `/bc` commands |
 | `BarControl/Settings.lua`   | The page under Options > AddOns: a dropdown per rule, and per form a dropdown and its weapons |
 | `tests/game.lua`            | A stand-in for the game's API, and a loader that runs the addon's files as the game does    |
 | `tests/test_rules.lua`      | Which page each event leaves the bar on, and what the chat commands refuse                  |
 | `tests/test_settings.lua`   | What each dropdown and weapons button shows and sets                                        |
-| `tests/test_macros.lua`     | The lines each macro gets, from the user's druid's own macros, and the form keys' buttons    |
+| `tests/test_cleanup.lua`    | The one-time cleanup of the old swap lines and made macros, on the user's own macros         |
 | `tests/test_weapons.lua`    | What a form's weapons swap takes from where, when it waits, and what it refuses              |
 | `tools/install.sh`          | Copies the addon into the game                                                              |
-| `tools/build_spells.py`    | Writes `BarControl/Spells.lua` from Forever's spell tables on wago.tools                   |
 | `docs/curseforge/`          | The CurseForge page's text and logo, pasted in by hand                                      |
 
 The rules live in `BarControlDB`, saved per character: `rules` maps a rule's
@@ -57,33 +55,22 @@ on the bag slot, then `PickupInventoryItem` on the weapon slot, which swaps the
 two. A locked item or one on the cursor waits for a `C_Timer` retry; each change
 of form starts a new turn, and a retry from an older turn stops. The form is
 also read again a tenth of a second after each event, in case the event came
-first. Until swaps are seen working in game, `BarControlDB.trace` in the saved
-file keeps the last 40 steps of changing form and swapping.
+first.
 
-In combat the game refuses that pickup from addon code, even for weapons; only a
-key press may swap. So `FixMacros` puts `/equipslot` lines in every macro that
-is for a form, before the line casting it (`MacroBody`), at each login, `/reload`
-and change. A macro is for the form chosen in `macros`, else the form one of its
-`/cast` clauses names, else no form if a clause is a spell in `ns.CASTER_SPELLS`
-(`MacroForm`). That table is the game's: druid spells flagged "not while
-shapeshifted" (`SpellMisc` `Attributes_0` 0x10000), each with the forms its
-`SpellShapeshift` mask still allows, leaving out any that strike with the weapon.
-`ns.SPELL_KINDS` says which deal damage (or target an enemy) and which heal, by
-their effects and what they trigger; a macro of one is for `damage` or
-`healing`, whose sets go on with `[]`, any time. `python3 -I tools/build_spells.py`
-writes both from the newest Forever build on wago.tools. `MakeMacros`
-(`/bc makemacros`) creates character macros for the known ones no macro casts,
-and swaps them onto the bars with `PickupMacro` and `PlaceAction`. `SetKeys` points the stance bar's keys
-(`SHAPESHIFTBUTTON<n>`) at `SecureActionButtonTemplate` buttons of type `macro`,
-with `SetOverrideBindingClick`.
-Neither may change in combat; both wait for `PLAYER_REGEN_ENABLED`. Only lines
-matching `MANAGED` are Bar Control's.
+In combat the game refuses that pickup from addon code, even for weapons, so a
+swap waits for `PLAYER_REGEN_ENABLED`. Development once swapped in combat through
+the stance bar's keys and `/equipslot` lines in macros, but a swap in combat
+starts the GCD here, and the cast after it was refused. `cleanOldMacros` takes
+those lines out of every macro once per character, and deletes the character
+macros `/bc makemacros` made (a druid's, the question mark icon, `#showtooltip`
+and `/cast` of one spell), putting the spell back on their buttons
+(`C_Spell.PickupSpell`, `PlaceAction`).
 
 Whether the client lets an addon change the page during combat is not known in
 advance. If the game answers a call with `ADDON_ACTION_BLOCKED`, the addon notes
 that this client refuses, keeps the page it wanted, and applies it on
 `PLAYER_REGEN_ENABLED`, when combat ends. Later calls in combat are held
-without being tried. Weapon swaps are handled the same way, apart.
+without being tried.
 
 More, for an agent or anyone changing the code: [AGENTS.md](../../AGENTS.md).
 
@@ -94,13 +81,13 @@ tests/run_tests.sh
 ```
 
 The first run builds Lua 5.1.5 under `~/.cache/barcontrol`, checked against a
-pinned checksum. Then it checks the syntax of every Lua file and runs the two
+pinned checksum. Then it checks the syntax of every Lua file and runs the
 test files. CI (`.github/workflows/ci.yml`) runs the same script on every push
 to `main` and every pull request.
 
 The tests cannot see the game. How the settings page looks, what the client
-does with a change of page in combat, and whether a weapon swap goes through in
-and out of combat, are tried in game before a release.
+does with a change of page in combat, and whether a weapon swap goes through,
+are tried in game before a release.
 
 ## Releasing
 
