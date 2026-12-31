@@ -183,6 +183,12 @@ state.time = 100
 state.mounted, state.cooldowns = true, { ["Cat Form"] = 100.5 }
 BarControlForm3.scripts.PreClick(BarControlForm3, "LeftButton", true)
 check("a form key's press is traced", traced("key down: Cat Form, form 0, mounted true, cooldown 0%.50"))
+state.secretCooldowns = true
+BarControlForm3.scripts.PreClick(BarControlForm3, "LeftButton", false)
+check("in combat its cooldown is secret: only whether it is on", traced("key up: Cat Form, form 0, mounted true, cooldown on"))
+fire("UNIT_SPELLCAST_SENT", "player", "", "guid", game.SECRET)
+check("and a secret spell is named so", traced("cast sent: a secret spell, form 0, cooldown unknown"))
+state.secretCooldowns = nil
 fire("UNIT_SPELLCAST_FAILED", "player", "guid", 768)
 fire("UI_ERROR_MESSAGE", 50, "Spell is not ready yet.")
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 768)
@@ -194,8 +200,12 @@ state.equipped[17] = nil
 fire("PLAYER_EQUIPMENT_CHANGED", 17)
 check("an emptied slot is traced, not an error", traced("equipped: slot 17 now nil"))
 state.time = state.time + 4
+fire("UNIT_SPELLCAST_SENT", "player", "", "guid", 5487)
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 5487)
-check("and nothing past the 3 seconds", not traced("cast: Form5487"))
+check("any cast is traced, sent and done, with the form and cooldown",
+    traced("cast sent: Form5487, form %d+, cooldown 0%.00") and traced("cast: Form5487"))
+fire("UI_ERROR_MESSAGE", 50, "Not yet.")
+check("and any error", traced("game error: Not yet."))
 state.mounted, state.cooldowns = false, nil
 
 -- The Macros page: a row per macro, its dropdown the same choice.

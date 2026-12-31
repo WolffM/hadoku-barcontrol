@@ -64,9 +64,14 @@ return function(root)
     -- state.formNames[index] names a form; otherwise "Form1001" and so on.
     -- state.spellIDs[name] is a known spell's id, as C_Spell.GetSpellInfo gives it.
     C_Spell = {
+        -- state.secretCooldowns: in combat, the numbers are secret, as the game's.
         GetSpellCooldown = function(name)
             local until_ = state.cooldowns and state.cooldowns[name]
-            return { startTime = until_ and until_ - 1.5 or 0, duration = until_ and 1.5 or 0 }
+            if state.secretCooldowns then
+                return { startTime = game.SECRET, duration = game.SECRET, isActive = until_ ~= nil }
+            end
+            return { startTime = until_ and until_ - 1.5 or 0, duration = until_ and 1.5 or 0,
+                isActive = until_ ~= nil }
         end,
         GetSpellName = function(id)
             if state.spellNames and state.spellNames[id] then return state.spellNames[id] end
@@ -206,6 +211,11 @@ return function(root)
     end
     -- state.overrideHides: a key Bar Control overrides reads as unbound, in
     -- case the client answers so.
+    -- A secret value: comparing it errors, as in the game.
+    game.SECRET = setmetatable({}, { __lt = function() error("attempt to compare a secret number value") end,
+        __le = function() error("attempt to compare a secret number value") end })
+    function issecretvalue(value) return value == game.SECRET end
+
     -- state.muted[file] = true while muted.
     state.muted = {}
     function MuteSoundFile(file) state.muted[file] = true end

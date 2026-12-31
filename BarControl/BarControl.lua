@@ -80,8 +80,7 @@ end
 -- The last steps of changing form and swapping weapons, kept in the saved file
 -- (BarControlDB.trace) to see why a swap did not happen in game. Drop it once
 -- swaps are seen working.
-local TRACE_STEPS = 40
-local traceUntil = 0     -- equipment changes and errors are noted until then
+local TRACE_STEPS = 80
 local function trace(text)
     if not db then
         return
@@ -235,7 +234,6 @@ local function equipSlot(slot, link)
         return "wait"
     end
     equipping = true
-    traceUntil = GetTime() + 3
     if bag then
         C_Container.PickupContainerItem(bag, bagSlot)
     else
@@ -942,7 +940,7 @@ handlers.PLAYER_ALIVE = revived
 handlers.PLAYER_UNGHOST = revived
 
 function handlers.PLAYER_EQUIPMENT_CHANGED(slot)
-    if GetTime() < traceUntil and (slot == WEAPON_SLOTS[1] or slot == WEAPON_SLOTS[2]) then
+    if slot == WEAPON_SLOTS[1] or slot == WEAPON_SLOTS[2] then
         -- An empty slot gives no value at all, not nil: tostring() of none errors.
         trace(("equipped: slot %d now %s"):format(slot, tostring((GetInventoryItemID("player", slot)))))
     end
@@ -952,33 +950,67 @@ end
 -- 3 seconds. The user, 2026-12-30: mount to cat took more than one GCD since
 -- the keys came. Drop with the rest of the trace.
 local function spellText(spellID)
+    if issecretvalue ~= nil and issecretvalue(spellID) then
+        return "a secret spell"
+    end
     return tostring(spellID and C_Spell.GetSpellName(spellID) or spellID)
 end
 
-function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
-    if unit == "player" and GetTime() < traceUntil then
-        trace("cast: " .. spellText(spellID))
+-- In combat the game hides some numbers from addons ("secret values"):
+-- comparing one is an error (BugSack, 2026-12-30, at a form key's press).
+local function secret(value)
+    return issecretvalue ~= nil and issecretvalue(value)
+end
+
+-- The cooldown a spell has left (the GCD among it): seconds, or only "on" or
+-- "off" when the game keeps the numbers secret (isActive never is).
+local function cooldownText(spell)
+    local cooldown = spell ~= nil and not secret(spell) and C_Spell.GetSpellCooldown(spell)
+    if not cooldown then
+        return "unknown"
     end
+    if secret(cooldown.duration) or secret(cooldown.startTime) then
+        return cooldown.isActive and "on" or "off"
+    end
+    if cooldown.duration == 0 then
+        return "0.00"
+    end
+    return ("%.2f"):format(math.max(0, cooldown.startTime + cooldown.duration - GetTime()))
+end
+
+-- Every cast of the player's is noted, with its spell's cooldown: the user,
+-- 2026-12-30, saw a cast refused after a spell (Faerie Fire then Cat Form,
+-- Nature's Grasp then Rejuvenation) with no form key in it.
+local function traceCast(what, unit, spellID)
+    if unit == "player" then
+        trace(("%s: %s, form %d, cooldown %s"):format(what, spellText(spellID), GetShapeshiftForm(),
+            cooldownText(spellID)))
+    end
+end
+
+function handlers.UNIT_SPELLCAST_SENT(unit, _, _, spellID)
+    traceCast("cast sent", unit, spellID)
+end
+
+function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
+    traceCast("cast", unit, spellID)
 end
 
 function handlers.UNIT_SPELLCAST_FAILED(unit, _, spellID)
-    if unit == "player" and GetTime() < traceUntil then
-        trace("cast failed: " .. spellText(spellID))
-    end
+    traceCast("cast failed", unit, spellID)
+end
+
+function handlers.UNIT_SPELLCAST_INTERRUPTED(unit, _, spellID)
+    traceCast("cast interrupted", unit, spellID)
 end
 
 function ns.KeyPressed(index, down)
-    traceUntil = GetTime() + 3
-    local cooldown = C_Spell.GetSpellCooldown(formName(index))
-    local left = cooldown and cooldown.duration > 0 and (cooldown.startTime + cooldown.duration - GetTime()) or 0
-    trace(("key %s: %s, form %d, mounted %s, cooldown %.2f"):format(down and "down" or "up",
-        formName(index), GetShapeshiftForm(), tostring(IsMounted()), left))
+    trace(("key %s: %s, form %d, mounted %s, cooldown %s"):format(down and "down" or "up",
+        formName(index), GetShapeshiftForm(), tostring(IsMounted()), cooldownText(formName(index))))
 end
 
 function handlers.UI_ERROR_MESSAGE(_, message)
-    if GetTime() < traceUntil then
-        trace("game error: " .. tostring(message))
-    end
+    trace("game error: " .. tostring(message))
 end
 
 function handlers.PLAYER_MOUNT_DISPLAY_CHANGED()

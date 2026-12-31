@@ -119,6 +119,11 @@ This file is what an agent needs that those do not say.
   button acts on one of key down or up only (`SecureActionButton_OnClick`'s
   `clickAction`), so a press is not run twice. An empty slot's `GetInventoryItemID`
   gives no value, not nil: BugSack caught `tostring()` of it the same day.
+  Every cast, failure and error of the player's is traced too (80 steps), with the
+  spell's cooldown. **Forever has secret values**: in combat a cooldown's numbers
+  are secret, and comparing one errors ("attempt to compare a secret number value",
+  BugSack, 2026-12-30). Check `issecretvalue` before any arithmetic on what the game
+  gives in combat; `isActive` is never secret.
 - **The form keys are bound again only on a change** (`SetKeys`, a signature of
   forms, keys and macro text). `UPDATE_SHAPESHIFT_FORMS` fires on changing form; binding
   then, while F3 was held, sent its key-up to the new binding and cast Cat Form twice:

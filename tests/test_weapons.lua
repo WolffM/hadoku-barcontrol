@@ -249,7 +249,7 @@ check("nothing on: nothing saved", BarControlDB.weapons[2] == nil
     and game.printedMatching("no weapons on to save") == 1)
 slash("list")
 check("list shows what a form puts on", game.printedMatching("^  form 1 .*, puts on Arcanite Reaper$") == 1)
-check("the trace keeps the last 40 steps", #BarControlDB.trace == 40)
+check("the trace keeps the last 80 steps", #BarControlDB.trace == 80)
 slash("reset")
 check("reset clears the weapons", next(BarControlDB.weapons) == nil)
 
