@@ -31,6 +31,7 @@ What changed for players, newest first. The full guide is at
   keys were bound anew on every change of form.
 - Macros of human-form spells swap from caster form too, if a form's weapon is
   still on, and never in a form the spell can be cast in.
+- `/bc` in combat opens the settings page when the fight ends, instead of an error.
 - No more Lua error on a form key in combat, nor when a two-hander empties the off hand, nor a blocked-action
   error from trying a swap of its own in combat.
 - The sound of drawing a weapon is muted, so swaps are quiet; it is muted when you

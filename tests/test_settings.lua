@@ -5,6 +5,16 @@ local game = dofile(root .. "/tests/game.lua")(root)
 local state, fire, slash, check = game.state, game.fire, game.slash, game.check
 
 check("the page is registered", game.settings.registered and game.settings.name == "Bar Control")
+state.combat = true
+slash("")
+check("/bc in combat does not try it", game.settings.opened == nil
+    and game.printedMatching("opens when combat ends") == 1)
+state.combat = false
+fire("PLAYER_REGEN_ENABLED")
+check("and opens it when combat ends", game.settings.opened == 42)
+game.settings.opened = nil
+fire("PLAYER_REGEN_ENABLED")
+check("once", game.settings.opened == nil)
 slash("")
 check("/bc alone opens it", game.settings.opened == 42)
 

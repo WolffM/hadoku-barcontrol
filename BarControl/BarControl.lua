@@ -46,6 +46,7 @@ local weaponsHeld        -- swap the weapons once combat ends
 local swapTurn = 0       -- bumped by each change of form; a retry of an older one stops
 local missingSaid        -- the turn whose missing weapons were said
 local heldDead           -- swap the weapons once alive again
+local settingsHeld       -- /bc in combat: open the settings page once it ends
 
 local function say(message)
     print(PREFIX .. message)
@@ -1081,6 +1082,10 @@ function handlers.PLAYER_REGEN_ENABLED()
     if keysHeld then
         ns.SetKeys()
     end
+    if settingsHeld then
+        settingsHeld = nil
+        ns.OpenSettings()
+    end
 end
 
 -- If the client protects page changes or weapon swaps in combat, hold them
@@ -1157,7 +1162,14 @@ SlashCmdList.BARCONTROL = function(input)
     end
 
     if #words == 0 then
-        ns.OpenSettings()
+        -- The game keeps its settings window from addons in combat
+        -- (OpenSettingsPanel, ADDON_ACTION_BLOCKED on 2026-12-30).
+        if InCombatLockdown() then
+            settingsHeld = true
+            say("the settings page opens when combat ends.")
+        else
+            ns.OpenSettings()
+        end
     elseif words[1] == "list" then
         listRules()
     elseif words[1] == "reset" then

@@ -199,7 +199,7 @@ Everything on the settings page can be done from chat.
 
 | Command                       | What it does                                              |
 | ----------------------------- | --------------------------------------------------------- |
-| `/bc`                         | Opens the settings page                                   |
+| `/bc`                         | Opens the settings page (in a fight, once it ends)        |
 | `/bc list`                    | Lists every rule and form (with its weapons), and the page the bar is on now |
 | `/bc <rule> <1-6>`            | Sets a rule, such as `/bc mount 6`                        |
 | `/bc <rule> off`              | Turns a rule off, such as `/bc shapeshift off`            |
