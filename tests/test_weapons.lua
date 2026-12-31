@@ -249,7 +249,30 @@ check("nothing on: nothing saved", BarControlDB.weapons[2] == nil
     and game.printedMatching("no weapons on to save") == 1)
 slash("list")
 check("list shows what a form puts on", game.printedMatching("^  form 1 .*, puts on Arcanite Reaper$") == 1)
-check("the trace keeps the last 80 steps", #BarControlDB.trace == 80)
+check("the trace keeps the last 150 steps", #BarControlDB.trace == 150)
+
+-- Mashing a key: a refused cast and its error, again and again, are counted.
+local before = #BarControlDB.trace
+for _ = 1, 5 do
+    fire("UNIT_SPELLCAST_FAILED", "player", "guid", 1001)
+    fire("UI_ERROR_MESSAGE", 50, "Not enough energy")
+end
+local steps = BarControlDB.trace
+check("a repeated pair is counted, not written again", #steps == before
+    and steps[#steps - 1]:find("cast failed: .* x5$") ~= nil and steps[#steps]:find("game error: Not enough energy x5$") ~= nil)
+fire("UI_ERROR_MESSAGE", 50, "Something else")
+check("a new step is written as before", steps[#steps]:find("^%S+ game error: Something else$") ~= nil)
+
+-- /bc mark keeps the last 60 steps apart, with a note, five marks at most.
+slash("mark Cat Didn't shift")
+local mark = BarControlDB.marks[1]
+check("a mark keeps the last 60 steps and the note as typed", #mark.steps == 60
+    and mark.steps[60] == steps[#steps] and mark.note == "Cat Didn't shift")
+check("and says so", game.printedMatching("marked: the last 60 steps are kept %(1 of 5") == 1)
+for _ = 1, 3 do fire("UI_ERROR_MESSAGE", 50, "push " .. _) end
+check("newer steps leave it as it was", BarControlDB.marks[1].steps[60] == mark.steps[60])
+for _ = 1, 5 do slash("mark") end
+check("five marks at most, the oldest dropped", #BarControlDB.marks == 5 and BarControlDB.marks[1].note == nil)
 slash("reset")
 check("reset clears the weapons", next(BarControlDB.weapons) == nil)
 

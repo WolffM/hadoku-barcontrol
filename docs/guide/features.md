@@ -215,6 +215,7 @@ Everything on the settings page can be done from chat.
 | `/bc weapons damage`          | Saves the weapons you have on for damage spells (or `healing`; `off` clears) |
 | `/bc makemacros`              | Makes macros for the human-form spells without one, and puts them on your bars |
 | `/bc drawsound <on\|off>`     | Plays the weapon draw sound again, or mutes it            |
+| `/bc mark [note]`             | Right after something went wrong: keeps the last steps Bar Control noted, for a bug report |
 | `/bc reset`                   | Back to the one starting rule                             |
 
 `/barcontrol` works wherever `/bc` does. A form's number is the one `/bc list`

@@ -80,15 +80,29 @@ end
 -- The last steps of changing form and swapping weapons, kept in the saved file
 -- (BarControlDB.trace) to see why a swap did not happen in game. Drop it once
 -- swaps are seen working.
-local TRACE_STEPS = 80
+-- A step that repeats one of the last two is counted on it, not written again:
+-- mashing a key in cat wrote a refused cast and its error each press, and 80
+-- steps held 13 seconds (2026-12-30).
+local TRACE_STEPS = 150
 local function trace(text)
     if not db then
         return
     end
     db.trace = db.trace or {}
-    table.insert(db.trace, ("%.2f %s"):format(GetTime(), text))
-    while #db.trace > TRACE_STEPS do
-        table.remove(db.trace, 1)
+    local steps = db.trace
+    for back = 0, 1 do
+        local step = steps[#steps - back]
+        -- A step is "<time> <text>", " x<count>" after it once repeated.
+        local count = step and tonumber(step:match(" x(%d+)$")) or 1
+        local body = step and step:gsub("^%S+ ", ""):gsub(" x%d+$", "")
+        if body == text then
+            steps[#steps - back] = step:gsub(" x%d+$", "") .. " x" .. (count + 1)
+            return
+        end
+    end
+    steps[#steps + 1] = ("%.2f %s"):format(GetTime(), text)
+    while #steps > TRACE_STEPS do
+        table.remove(steps, 1)
     end
 end
 
@@ -946,6 +960,25 @@ function handlers.PLAYER_EQUIPMENT_CHANGED(slot)
     end
 end
 
+-- /bc mark: the last steps kept apart, so newer ones cannot push them out
+-- before the saved file is written (a /reload or logout, at any time after).
+local MARK_STEPS, MARKS = 60, 5
+
+function ns.Mark(note)
+    local steps = db.trace or {}
+    local kept = {}
+    for index = math.max(1, #steps - MARK_STEPS + 1), #steps do
+        kept[#kept + 1] = steps[index]
+    end
+    db.marks = db.marks or {}
+    table.insert(db.marks, { note = note ~= "" and note or nil, at = ("%.2f"):format(GetTime()), steps = kept })
+    while #db.marks > MARKS do
+        table.remove(db.marks, 1)
+    end
+    say(("marked: the last %d steps are kept (%d of %d marks). Reload or log out when you like."):format(
+        #kept, #db.marks, MARKS))
+end
+
 -- What the game made of a form key's press: every cast and refusal in the next
 -- 3 seconds. The user, 2026-12-30: mount to cat took more than one GCD since
 -- the keys came. Drop with the rest of the trace.
@@ -1112,7 +1145,7 @@ local function listRules()
     end
     print("  /bc (settings page)   /bc <rule> <1-" .. MAX_PAGE .. "|off>   /bc form <number> <1-"
         .. MAX_PAGE .. "|off>   /bc weapons <number> [off]   /bc macros   /bc makemacros"
-        .. "   /bc drawsound <on|off>   /bc reset")
+        .. "   /bc drawsound <on|off>   /bc mark [note]   /bc reset")
 end
 
 SLASH_BARCONTROL1 = "/bc"
@@ -1164,6 +1197,8 @@ SlashCmdList.BARCONTROL = function(input)
         say(what .. ": " .. (saved and ("puts on " .. weaponsText(saved)) or "no weapons on to save"))
     elseif words[1] == "makemacros" then
         ns.MakeMacros()
+    elseif words[1] == "mark" then
+        ns.Mark(input:match("^%s*%S+%s*(.-)%s*$"))
     elseif words[1] == "drawsound" and (words[2] == "on" or words[2] == "off") then
         ns.SetDrawSound(words[2] == "on")
         if not MuteSoundFile then

@@ -123,7 +123,9 @@ This file is what an agent needs that those do not say.
   spell's cooldown. **Forever has secret values**: in combat a cooldown's numbers
   are secret, and comparing one errors ("attempt to compare a secret number value",
   BugSack, 2026-12-30). Check `issecretvalue` before any arithmetic on what the game
-  gives in combat; `isActive` is never secret.
+  gives in combat; `isActive` is never secret. A step repeating one of the last two is
+  counted (` x5`), and the trace keeps 150. `/bc mark [note]` copies the last 60 into
+  `db.marks` (five kept), so the user need not reload at once: read the marks first.
 - **The form keys are bound again only on a change** (`SetKeys`, a signature of
   forms, keys and macro text). `UPDATE_SHAPESHIFT_FORMS` fires on changing form; binding
   then, while F3 was held, sent its key-up to the new binding and cast Cat Form twice:
