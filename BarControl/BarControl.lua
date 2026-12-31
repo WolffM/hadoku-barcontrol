@@ -303,9 +303,11 @@ end
 -- A weapon swap in combat starts the GCD in this client, and the cast after it
 -- was refused (the user's traces, 2026-12-30): the form keys and the swap lines
 -- that development put in macros are gone (the user, the same day: "it's
--- nonsense"). Once per character, their lines come out of every macro, and the
--- macros /bc makemacros made are deleted, each spell put back on the bar slots
--- the macro held: the user's choice.
+-- nonsense"). Their lines come out of every macro, and the macros /bc
+-- makemacros made are deleted (the user's choice), each spell first put back on
+-- the buttons the macro held, in every spec: a spec's bars can be changed only
+-- while it is the one in use, so the macros go once each spec has had its turn.
+-- db.oldMacros = { specs = { [group] = true }, done = true }.
 local OLD_LINE = "^/equipslot %[[%a,:%d/]*%] 1[67] "
 local FIRST_CHARACTER_MACRO = Constants.MacroConsts.MAX_ACCOUNT_MACROS + 1
 local MADE_ICON = 134400    -- the question mark, which /bc makemacros gave each
@@ -316,6 +318,7 @@ local cleaning
 -- The spell of a macro as /bc makemacros wrote it, a druid's: its name, the
 -- question mark, "#showtooltip" (bare or naming it) and "/cast" it, nothing more.
 local function madeSpell(name, icon, body)
+    body = body:gsub("\r", ""):gsub("\n+$", "")
     local tooltip, spell = body:match("^#showtooltip ?([^\n]*)\n/cast ([^\n]+)$")
     if spell and (tooltip == "" or tooltip == spell) and name == spell:sub(1, MACRO_NAME_CHARS)
         and tostring(icon) == tostring(MADE_ICON) then
@@ -323,18 +326,9 @@ local function madeSpell(name, icon, body)
     end
 end
 
-local function cleanOldMacros()
-    if db.macrosCleaned or cleaning or InCombatLockdown() then
-        return
-    end
+-- Every macro's index: account ones from 1, the character's from 121.
+local function macroIndexes()
     local account, character = GetNumMacros()
-    -- None yet at login: they may not be loaded. Tried again on UPDATE_MACROS.
-    if account + character == 0 then
-        return
-    end
-    cleaning = true
-    local _, class = UnitClass("player")
-    local edited, deleted, placed = 0, {}, 0
     local indexes = {}
     for index = 1, account do
         indexes[#indexes + 1] = index
@@ -342,10 +336,14 @@ local function cleanOldMacros()
     for index = FIRST_CHARACTER_MACRO, FIRST_CHARACTER_MACRO + character - 1 do
         indexes[#indexes + 1] = index
     end
-    -- From the last: deleting a macro moves those after it down.
-    for position = #indexes, 1, -1 do
-        local index = indexes[position]
-        local name, icon, body = GetMacroInfo(index)
+    return indexes, character
+end
+
+-- The old lines out of every macro; how many changed.
+local function stripLines(indexes)
+    local edited = 0
+    for _, index in ipairs(indexes) do
+        local _, _, body = GetMacroInfo(index)
         if body then
             local kept, changed = {}, false
             for line in (body .. "\n"):gmatch("([^\n]*)\n") do
@@ -355,38 +353,88 @@ local function cleanOldMacros()
                     kept[#kept + 1] = line
                 end
             end
-            local clean = table.concat(kept, "\n")
-            local spell = class == "DRUID" and index >= FIRST_CHARACTER_MACRO
-                and madeSpell(name, icon, clean)
-            if spell then
-                for slot = 1, ACTION_SLOTS do
-                    local kind, id = GetActionInfo(slot)
-                    if kind == "macro" and id == index then
-                        C_Spell.PickupSpell(spell)
-                        if CursorHasSpell() then
-                            PlaceAction(slot)
-                            placed = placed + 1
-                        end
-                        ClearCursor()
-                    end
-                end
-                DeleteMacro(index)
-                table.insert(deleted, 1, name)
-            elseif changed then
-                EditMacro(index, nil, nil, clean)
+            if changed then
+                EditMacro(index, nil, nil, (table.concat(kept, "\n"):gsub("\n$", "")))
                 edited = edited + 1
             end
         end
     end
-    cleaning = nil
-    db.macrosCleaned = true
+    return edited
+end
+
+local function cleanOldMacros()
+    if cleaning or InCombatLockdown() or db.oldMacros.done then
+        return
+    end
+    local indexes, character = macroIndexes()
+    -- The character's macros load after the account's: until some are seen,
+    -- nothing of theirs is known (on 2026-12-30 the first version marked itself
+    -- done on the account's alone).
+    if character == 0 then
+        return
+    end
+    cleaning = true
+    local edited = stripLines(indexes)
     if edited > 0 then
         say(("weapon swaps taken out of %d macros: in combat a swap costs the GCD."):format(edited))
     end
-    if #deleted > 0 then
-        say(("deleted the %d macros /bc makemacros made (%s); %d buttons have the spell back.")
-            :format(#deleted, table.concat(deleted, ", "), placed))
+    local _, class = UnitClass("player")
+    local made = {}  -- [index] = spell
+    if class == "DRUID" then
+        for _, index in ipairs(indexes) do
+            local name, icon, body = GetMacroInfo(index)
+            local spell = index >= FIRST_CHARACTER_MACRO and body and madeSpell(name, icon, body)
+            if spell then
+                made[index] = spell
+            end
+        end
     end
+    local specs = db.oldMacros.specs
+    local group = C_SpecializationInfo.GetActiveSpecGroup() or 1
+    local newlyDone = false
+    if next(made) and not specs[group] then
+        -- A spec's bars all empty are not loaded yet: tried again later.
+        local placed, any = 0, false
+        for slot = 1, ACTION_SLOTS do
+            local kind, id = GetActionInfo(slot)
+            any = any or kind ~= nil
+            if kind == "macro" and made[id] then
+                C_Spell.PickupSpell(made[id])
+                if CursorHasSpell() then
+                    PlaceAction(slot)
+                    placed = placed + 1
+                end
+                ClearCursor()
+            end
+        end
+        if any then
+            specs[group] = true
+            newlyDone = true
+            say(("%d buttons of this spec have their spell back in place of a /bc makemacros macro."):format(placed))
+        end
+    end
+    local all = true
+    for spec = 1, GetNumSpecGroups() do
+        all = all and specs[spec] == true
+    end
+    if not next(made) then
+        db.oldMacros.done = true
+    elseif all then
+        -- From the last: deleting a macro moves those after it down.
+        local deleted = {}
+        for position = #indexes, 1, -1 do
+            local index = indexes[position]
+            if made[index] then
+                table.insert(deleted, 1, (GetMacroInfo(index)))
+                DeleteMacro(index)
+            end
+        end
+        db.oldMacros.done = true
+        say(("deleted the %d macros /bc makemacros made: %s."):format(#deleted, table.concat(deleted, ", ")))
+    elseif newlyDone then
+        say("the /bc makemacros macros stay until your other spec has its spells back: switch to it once.")
+    end
+    cleaning = nil
 end
 
 local handlers = {}
@@ -403,6 +451,9 @@ function handlers.ADDON_LOADED(name)
     -- What the in-combat swapping of 1.1's development kept: gone with it.
     db.weapons.damage, db.weapons.healing = nil, nil
     db.macros, db.trace, db.marks = nil, nil, nil
+    -- The first cleanup's mark, set on the account's macros alone.
+    db.macrosCleaned = nil
+    db.oldMacros = db.oldMacros or { specs = {} }
     ns.db = db
     ns.ApplyDrawSound()
     ns.RegisterSettings()
@@ -418,6 +469,11 @@ end
 -- Macros may not be loaded yet at login.
 function handlers.UPDATE_MACROS()
     cleanOldMacros()
+end
+
+-- The other spec's bars come with it, a moment after.
+function handlers.ACTIVE_TALENT_GROUP_CHANGED()
+    C_Timer.After(2, cleanOldMacros)
 end
 
 local function formChanged(form, how)
@@ -486,6 +542,7 @@ function handlers.PLAYER_REGEN_ENABLED()
     if weaponsHeld then
         swapWeapons()
     end
+    cleanOldMacros()
     if settingsHeld then
         settingsHeld = nil
         ns.OpenSettings()

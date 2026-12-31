@@ -66,10 +66,16 @@ This file is what an agent needs that those do not say.
   the next cast, Cat Form or Rejuvenation, about 1.5 s after the swap and after the
   last spell's GCD had ended; a press with nothing to swap cast at once, and out of
   combat a swap cost nothing. The user then had it all taken out ("it's nonsense").
-  `cleanOldMacros` takes the old lines (`OLD_LINE`) out of every macro once per
-  character (`db.macrosCleaned`), and deletes the character macros `/bc makemacros`
-  made, a druid's of its exact shape, putting the spell back on their buttons: the
-  user chose deleting. Seen only in the stub.
+  `cleanOldMacros` takes the old lines (`OLD_LINE`) out of every macro, and deletes
+  the character macros `/bc makemacros` made, a druid's of its exact shape (the user
+  chose deleting), but only after each spec has had their buttons given the spell
+  back: an addon can change only the active spec's bars
+  (`C_SpecializationInfo.GetActiveSpecGroup`, `GetNumSpecGroups`, as Forever's
+  `Blizzard_ClassTalentsFrame.lua` reads them; `ACTIVE_TALENT_GROUP_CHANGED`).
+  State is `db.oldMacros`. The character's macros load after the account's: the first
+  version ran on `UPDATE_MACROS` with only the account's loaded and marked itself done
+  (`db.macrosCleaned`, now dropped), so it waits until some are seen. A spec whose
+  180 buttons all read empty is not loaded yet. Seen only in the stub.
 - **Forever has secret values.** In combat some numbers the game gives an addon are
   secret (a spell's cooldown), and comparing one errors ("attempt to compare a secret
   number value", BugSack, 2026-12-30). Check `issecretvalue` before arithmetic on

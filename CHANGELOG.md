@@ -26,8 +26,9 @@ What changed for players, newest first. The full guide is at
 - The rows under **One form in particular** show each form's page and weapons
   side by side.
 - If you ran a test build that swapped in combat: the first login takes its
-  `/equipslot` lines out of your macros, and deletes the macros `/bc makemacros`
-  made, with each spell back on its buttons. Your stance keys are the game's again.
+  `/equipslot` lines out of your macros. The macros `/bc makemacros` made give
+  their buttons back to the spell in each spec as you use it, and are deleted
+  once both specs are done. Your stance keys are the game's again.
 
 ## v1.0.0
 

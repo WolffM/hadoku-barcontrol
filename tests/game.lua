@@ -76,6 +76,9 @@ return function(root)
         end,
     }
     function UnitClass() return "Class", state.class end
+    -- state.spec is the spec group in use, of state.specs; state.actions its bars.
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return state.spec or 1 end }
+    function GetNumSpecGroups() return state.specs or 1 end
     function IsMounted() return state.mounted end
     function IsStealthed() return state.stealthed end
     SlashCmdList = {}

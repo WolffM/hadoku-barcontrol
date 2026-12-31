@@ -106,9 +106,11 @@ soon as it ends.
 
 Earlier test versions swapped in combat through the stance bar keys and lines
 added to your macros. They are gone: the first login after the update takes
-those lines out of every macro, and deletes the macros `/bc makemacros` made,
-putting each spell back on the buttons the macro held. It says in chat what it
-changed, and does it once per character.
+those lines out of every macro. In each spec, the buttons holding a macro
+`/bc makemacros` made get the spell back the first time you are in that spec;
+once every spec has had its turn, those macros are deleted. Until then the
+other spec keeps the macros, which still cast their spell. It says in chat what
+it changed.
 
 ### The draw sound
 
