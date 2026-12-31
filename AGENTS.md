@@ -112,6 +112,13 @@ This file is what an agent needs that those do not say.
   unsheathe kits through `SoundKitEntry` (build 71619). Unseen in the game: that
   `MuteSoundFile` exists in this client (its API docs list no sound functions) and
   that the sound the user heard is among these.
+- **The trace notes each form key's press** (`ns.KeyPressed`, a `PreClick` hook on the
+  key's own button): mounted, form, the form spell's cooldown, then the casts, failures
+  and errors of the next 3 seconds. The user, 2026-12-30: mount to cat sometimes takes
+  more than a GCD since the keys came, the sequence not yet pinned down. The secure
+  button acts on one of key down or up only (`SecureActionButton_OnClick`'s
+  `clickAction`), so a press is not run twice. An empty slot's `GetInventoryItemID`
+  gives no value, not nil: BugSack caught `tostring()` of it the same day.
 - **The form keys are bound again only on a change** (`SetKeys`, a signature of
   forms, keys and macro text). `UPDATE_SHAPESHIFT_FORMS` fires on changing form; binding
   then, while F3 was held, sent its key-up to the new binding and cast Cat Form twice:

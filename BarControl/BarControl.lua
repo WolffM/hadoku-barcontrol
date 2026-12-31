@@ -831,6 +831,9 @@ function ns.SetKeys()
                 "SecureActionButtonTemplate")
             button:RegisterForClicks("AnyUp", "AnyDown")
             button:SetAttribute("type", "macro")
+            button:HookScript("PreClick", function(_, _, down)
+                ns.KeyPressed(index, down)
+            end)
             formButtons[index] = button
         end
         button:SetAttribute("macrotext", form.text)
@@ -939,8 +942,36 @@ handlers.PLAYER_UNGHOST = revived
 
 function handlers.PLAYER_EQUIPMENT_CHANGED(slot)
     if GetTime() < traceUntil and (slot == WEAPON_SLOTS[1] or slot == WEAPON_SLOTS[2]) then
-        trace(("equipped: slot %d now %s"):format(slot, tostring(GetInventoryItemID("player", slot))))
+        -- An empty slot gives no value at all, not nil: tostring() of none errors.
+        trace(("equipped: slot %d now %s"):format(slot, tostring((GetInventoryItemID("player", slot)))))
     end
+end
+
+-- What the game made of a form key's press: every cast and refusal in the next
+-- 3 seconds. The user, 2026-12-30: mount to cat took more than one GCD since
+-- the keys came. Drop with the rest of the trace.
+local function spellText(spellID)
+    return tostring(spellID and C_Spell.GetSpellName(spellID) or spellID)
+end
+
+function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
+    if unit == "player" and GetTime() < traceUntil then
+        trace("cast: " .. spellText(spellID))
+    end
+end
+
+function handlers.UNIT_SPELLCAST_FAILED(unit, _, spellID)
+    if unit == "player" and GetTime() < traceUntil then
+        trace("cast failed: " .. spellText(spellID))
+    end
+end
+
+function ns.KeyPressed(index, down)
+    traceUntil = GetTime() + 3
+    local cooldown = C_Spell.GetSpellCooldown(formName(index))
+    local left = cooldown and cooldown.duration > 0 and (cooldown.startTime + cooldown.duration - GetTime()) or 0
+    trace(("key %s: %s, form %d, mounted %s, cooldown %.2f"):format(down and "down" or "up",
+        formName(index), GetShapeshiftForm(), tostring(IsMounted()), left))
 end
 
 function handlers.UI_ERROR_MESSAGE(_, message)

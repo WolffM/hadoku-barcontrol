@@ -64,6 +64,10 @@ return function(root)
     -- state.formNames[index] names a form; otherwise "Form1001" and so on.
     -- state.spellIDs[name] is a known spell's id, as C_Spell.GetSpellInfo gives it.
     C_Spell = {
+        GetSpellCooldown = function(name)
+            local until_ = state.cooldowns and state.cooldowns[name]
+            return { startTime = until_ and until_ - 1.5 or 0, duration = until_ and 1.5 or 0 }
+        end,
         GetSpellName = function(id)
             if state.spellNames and state.spellNames[id] then return state.spellNames[id] end
             local index = id - 1000
@@ -92,7 +96,11 @@ return function(root)
     INVSLOT_MAINHAND, INVSLOT_OFFHAND = 16, 17
     NUM_BAG_SLOTS = 4
     function GetInventoryItemLink(_, slot) return state.equipped[slot] end
-    function GetInventoryItemID(_, slot) return idOf(state.equipped[slot]) end
+    -- An empty slot gives no value, as the game does: not even nil.
+    function GetInventoryItemID(_, slot)
+        local id = idOf(state.equipped[slot])
+        if id then return id end
+    end
     function IsInventoryItemLocked(slot)
         return state.equipped[slot] ~= nil and state.locked[state.equipped[slot]] == true
     end
@@ -254,6 +262,7 @@ return function(root)
         function w:Hide() self.shown = false end
         if template == "ScrollFrameTemplate" then w.ScrollBar = widget("ScrollBar") end
         function w:SetScript(name, fn) self.scripts[name] = fn end
+        function w:HookScript(name, fn) self.scripts[name] = fn end
         function w:SetupMenu(build) self.menu = build end
         function w:SetText(text) self.text = text end
         function w:SetShown(shown) self.shown = shown end

@@ -175,6 +175,29 @@ check("a form without weapons still leaves to the caster's",
 check("the key's button is a secure macro button", BarControlForm1.template == "SecureActionButtonTemplate"
     and BarControlForm1.attributes.type == "macro")
 
+-- A press is traced, with what the game made of it for 3 seconds after.
+local function traced(pattern)
+    return table.concat(BarControlDB.trace, "\n"):find(pattern) ~= nil
+end
+state.time = 100
+state.mounted, state.cooldowns = true, { ["Cat Form"] = 100.5 }
+BarControlForm3.scripts.PreClick(BarControlForm3, "LeftButton", true)
+check("a form key's press is traced", traced("key down: Cat Form, form 0, mounted true, cooldown 0%.50"))
+fire("UNIT_SPELLCAST_FAILED", "player", "guid", 768)
+fire("UI_ERROR_MESSAGE", 50, "Spell is not ready yet.")
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 768)
+fire("UNIT_SPELLCAST_SUCCEEDED", "target", "guid", 99)
+check("so is what the game did of it", traced("cast failed: Cat Form") and traced("game error: Spell is not ready yet.")
+    and traced("cast: Cat Form") and not traced("cast: Form99"))
+-- A two-hander going on empties the off hand: the game gives no value then.
+state.equipped[17] = nil
+fire("PLAYER_EQUIPMENT_CHANGED", 17)
+check("an emptied slot is traced, not an error", traced("equipped: slot 17 now nil"))
+state.time = state.time + 4
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 5487)
+check("and nothing past the 3 seconds", not traced("cast: Form5487"))
+state.mounted, state.cooldowns = false, nil
+
 -- The Macros page: a row per macro, its dropdown the same choice.
 check("the Macros page is under Bar Control", game.settings.subname == "Macros")
 local page = game.settings.subpanel
