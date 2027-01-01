@@ -33,8 +33,9 @@ check("shapeshift off leaves the page", state.page == 2)
 slash("shapeshift 1")
 
 slash("combat 3")
-state.combat = true
+-- The game locks things only after this event, as the fight starts.
 fire("PLAYER_REGEN_DISABLED")
+state.combat = true
 check("entering combat", state.page == 3)
 slash("nocombat 1")
 state.combat = false
@@ -62,17 +63,17 @@ state.stealthed = false
 fire("UPDATE_STEALTH")
 check("leaving stealth", state.page == 5)
 
--- A client that refuses a page change in combat: held, said once, applied after.
-state.protected, state.combat, state.page, state.form = true, true, 2, 3
+-- The client refuses a page change in combat: held, never tried, applied after.
+state.blocked, state.combat, state.page, state.form = 0, true, 2, 3
 fire("UPDATE_SHAPESHIFT_FORM")
-check("refused in combat: the page stays", state.page == 2)
+check("in combat the page stays", state.page == 2)
 state.form = 0
 fire("UPDATE_SHAPESHIFT_FORM")
-check("refused again: still no change", state.page == 2)
+check("again: still no change", state.page == 2)
+check("and the client is never asked", state.blocked == 0)
 state.combat = false
 fire("PLAYER_REGEN_ENABLED")
 check("the held page is applied when combat ends", state.page == 1)
-check("the refusal is said once", game.printedMatching("blocks page changes") == 1)
 
 -- What the commands refuse.
 slash("combat 9")

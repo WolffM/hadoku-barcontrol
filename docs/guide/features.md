@@ -37,9 +37,8 @@ does besides the page is a form's weapons, below.
 
 ### In combat
 
-Some game clients refuse an addon's change of page during combat. If this one
-does, Bar Control says so once in chat, and from then on a rule that fires in
-the middle of a fight is held and applied when the fight ends. The `combat` rule
+The game refuses an addon's change of page during combat, so a rule that fires
+in the middle of a fight is held and applied when the fight ends. The `combat` rule
 is not affected: it fires as the fight starts, before the game locks anything.
 
 ## A page for one form

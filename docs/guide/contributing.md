@@ -66,11 +66,9 @@ macros `/bc makemacros` made (a druid's, the question mark icon, `#showtooltip`
 and `/cast` of one spell), putting the spell back on their buttons
 (`C_Spell.PickupSpell`, `PlaceAction`).
 
-Whether the client lets an addon change the page during combat is not known in
-advance. If the game answers a call with `ADDON_ACTION_BLOCKED`, the addon notes
-that this client refuses, keeps the page it wanted, and applies it on
-`PLAYER_REGEN_ENABLED`, when combat ends. Later calls in combat are held
-without being tried.
+The game refuses an addon's page change during combat, so a rule that fires
+in a fight keeps the page it wanted, untried, and applies it on
+`PLAYER_REGEN_ENABLED`, when combat ends.
 
 More, for an agent or anyone changing the code: [AGENTS.md](../../AGENTS.md).
 

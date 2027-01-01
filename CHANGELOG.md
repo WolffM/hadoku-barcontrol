@@ -23,6 +23,8 @@ What changed for players, newest first. The full guide is at
   draw your weapons yourself too. Untick **Mute the weapon draw sound** in the
   settings, or type `/bc drawsound on`, to have it back.
 - `/bc` in combat opens the settings page when the fight ends.
+- A page rule that fires in a fight waits for its end without asking the game
+  first, so error catchers such as BugSack no longer report a blocked action.
 - The rows under **One form in particular** show each form's page and weapons
   side by side.
 - If you ran a test build that swapped in combat: the first login takes its

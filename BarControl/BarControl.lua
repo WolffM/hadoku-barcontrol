@@ -34,11 +34,7 @@ end
 
 local db                 -- also ns.db, for the settings page
 local last = {}          -- form / mounted / stealthed as last seen
-local attempting         -- page of the call in flight, for the blocked check
 local pending            -- page to apply once combat ends
-local combatBlocked      -- this client refuses page changes in combat
-local warnedBlocked
-local equipping          -- a weapon swap is in flight, for the blocked check
 local weaponsHeld        -- swap the weapons once combat ends
 local swapTurn = 0       -- bumped by each change of form; a retry of an older one stops
 local missingSaid        -- the turn whose missing weapons were said
@@ -78,13 +74,14 @@ local function setPage(page)
     if not page or GetActionBarPage() == page then
         return
     end
-    if combatBlocked and InCombatLockdown() then
+    -- The client refuses a page change in combat (ADDON_ACTION_BLOCKED, seen
+    -- 2026-12-30 and again on 2027-01-01, when a form pressed in a fight drew
+    -- BugSack's alarm): it waits for the fight's end, never tried.
+    if InCombatLockdown() then
         pending = page
         return
     end
-    attempting = page
     ChangeActionBarPage(page)
-    attempting = nil
 end
 
 local function formName(index)
@@ -208,7 +205,6 @@ local function equipSlot(slot, link)
     if locked then
         return "wait"
     end
-    equipping = true
     if bag then
         C_Container.PickupContainerItem(bag, bagSlot)
     else
@@ -223,7 +219,6 @@ local function equipSlot(slot, link)
             ClearCursor()
         end
     end
-    equipping = nil
     return "tried"
 end
 
@@ -546,28 +541,6 @@ function handlers.PLAYER_REGEN_ENABLED()
     if settingsHeld then
         settingsHeld = nil
         ns.OpenSettings()
-    end
-end
-
--- If the client protects page changes or weapon swaps in combat, hold them
--- until combat ends instead of failing on every shift.
-function handlers.ADDON_ACTION_BLOCKED(name, func)
-    if name ~= ADDON then
-        return
-    end
-    -- Out of combat a refusal of a swap is for the moment only: tried again next pass.
-    if equipping then
-        return
-    end
-    if not attempting then
-        return
-    end
-    combatBlocked = true
-    pending = attempting
-    if not warnedBlocked then
-        warnedBlocked = true
-        say("this client blocks page changes in combat (" .. tostring(func)
-            .. "); rules that fire mid-fight will apply when combat ends.")
     end
 end
 

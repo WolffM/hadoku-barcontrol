@@ -11,7 +11,6 @@ return function(root)
     local state = {
         page = 1, form = 0, forms = 3, mounted = false, stealthed = false,
         combat = false,
-        protected = false,  -- the client refuses ChangeActionBarPage in combat
         protectedEquip = false, -- the client refuses PickupInventoryItem in combat
         refuseEquip = false,    -- the client refuses PickupInventoryItem now (mid-cast)
         casting = false,
@@ -49,7 +48,8 @@ return function(root)
 
     function GetActionBarPage() return state.page end
     function ChangeActionBarPage(page)
-        if state.protected and state.combat then
+        if state.combat then
+            state.blocked = (state.blocked or 0) + 1
             game.fire("ADDON_ACTION_BLOCKED", "BarControl", "ChangeActionBarPage()")
             return
         end

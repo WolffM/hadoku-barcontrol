@@ -27,11 +27,12 @@ This file is what an agent needs that those do not say.
   changed (cooldowns, usability). Each handler compares against the state it
   last saw, and `PLAYER_ENTERING_WORLD` sets that state without firing a rule.
   Without the compare the bar snaps back to a page every few seconds.
-- **Nothing is known about combat until the client says so.** Whether WoW:
-  Forever lets an addon call `ChangeActionBarPage` in combat has not been
-  settled in game. The addon tries, and if the client answers
-  `ADDON_ACTION_BLOCKED` it holds the page until `PLAYER_REGEN_ENABLED` and says
-  so once. Keep both paths; `tests/test_rules.lua` covers each.
+- **No page changes in combat: held, never tried.** Forever refuses
+  `ChangeActionBarPage` in combat (`ADDON_ACTION_BLOCKED` on `SetActionBarPage`,
+  2026-12-30 and 2027-01-01). The addon used to try once a session and learn from
+  the refusal, which BugSack sounded as an error each session: a form pressed in a
+  fight fires `UPDATE_SHAPESHIFT_FORM` inside the click. Now `InCombatLockdown()`
+  holds the page until `PLAYER_REGEN_ENABLED`.
 - **Never touch the bar's secure state.** Paging the main bar through its state
   driver or attributes from addon code taints it, and a tainted bar stops
   working in combat for the rest of the session.
