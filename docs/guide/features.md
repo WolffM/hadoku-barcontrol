@@ -97,6 +97,8 @@ you saved (with its enchant) goes on.
 - It never empties a hand: a form saved with nothing in the off hand leaves
   whatever is there, unless the main hand is a two-hander.
 - If a saved weapon is not in your bags, it says so in chat and puts on the rest.
+- If your bags are full, a two-hander is not put on over a one-hander and an
+  off hand, as the off hand would have nowhere to go. It says so in chat once.
 - It puts on one hand at a time, main hand first, and checks each went on
   before the next. The game sometimes refuses a swap, mid-cast or in the instant
   after another, so a weapon that did not go on is tried again a quarter of a

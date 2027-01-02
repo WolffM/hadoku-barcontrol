@@ -39,6 +39,8 @@ local weaponsHeld        -- swap the weapons once combat ends
 local swapTurn = 0       -- bumped by each change of form; a retry of an older one stops
 local missingSaid        -- the turn whose missing weapons were said
 local heldDead           -- swap the weapons once alive again
+local fullTurn           -- the turn the game said the bags were full in
+local lastTry            -- GetTime() of the last swap tried
 local settingsHeld       -- /bc in combat: open the settings page once it ends
 local pressesHeld        -- set the form presses once combat ends
 
@@ -179,8 +181,20 @@ local function findInBags(link)
     end
 end
 
+-- Free slots of the bags any item may go in (a quiver's or an herb bag's do not count).
+local function freeBagSlots()
+    local free = 0
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        local slots, family = C_Container.GetContainerNumFreeSlots(bag)
+        if (family or 0) == 0 then
+            free = free + (slots or 0)
+        end
+    end
+    return free
+end
+
 -- Put one saved weapon in its slot: "done", "wait" (something is locked or in
--- hand; try again shortly) or "missing".
+-- hand; try again shortly), "missing" or "full" (no bag room for what comes off).
 local function equipSlot(slot, link)
     local id = itemID(link)
     if GetInventoryItemID("player", slot) == id then
@@ -206,6 +220,14 @@ local function equipSlot(slot, link)
     if locked then
         return "wait"
     end
+    -- A two-hander sends the off hand to a bag, and the main hand takes its
+    -- place: with the bags full the game refuses, every try ("Inventory is
+    -- full", the user, 2027-01-01).
+    local _, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
+    if bag and equipLoc == "INVTYPE_2HWEAPON" and GetInventoryItemID("player", WEAPON_SLOTS[2])
+        and GetInventoryItemID("player", slot) and freeBagSlots() == 0 then
+        return "full"
+    end
     if bag then
         C_Container.PickupContainerItem(bag, bagSlot)
     else
@@ -230,7 +252,7 @@ end
 -- One pass: the first slot not yet right is tried, and the pass after checks
 -- it took before going on to the next, main hand first.
 local function equipWeapons(turn, tries)
-    if turn ~= swapTurn then
+    if turn ~= swapTurn or fullTurn == turn then
         return
     end
     local form = GetShapeshiftForm()
@@ -259,12 +281,19 @@ local function equipWeapons(turn, tries)
             local link = set[slot]
             if link then
                 local result = equipSlot(slot, link)
+                if result == "tried" then
+                    lastTry = GetTime()
+                end
                 if result == "wait" or result == "tried" then
                     again = true
                     break
                 end
                 if result == "missing" then
                     missing[#missing + 1] = itemName(link)
+                end
+                if result == "full" then
+                    say("no room in your bags for the off hand: " .. itemName(link) .. " stays in them.")
+                    break
                 end
             end
         end
@@ -277,6 +306,21 @@ local function equipWeapons(turn, tries)
     if #missing > 0 and missingSaid ~= turn then
         missingSaid = turn
         say("not in your bags: " .. table.concat(missing, ", ") .. ".")
+    end
+end
+
+-- A game error within a second of a swap tried is the swap's.
+local ERROR_SECONDS = 1
+local function swapping()
+    return lastTry ~= nil and GetTime() - lastTry < ERROR_SECONDS
+end
+
+-- The game's own refusal for full bags, in case the count above missed it:
+-- this form change's swap stops.
+function ns.BagsFull()
+    if fullTurn ~= swapTurn then
+        fullTurn = swapTurn
+        say("your bags are full: the form's weapons were not put on.")
     end
 end
 
@@ -690,6 +734,12 @@ local function revived()
 end
 handlers.PLAYER_ALIVE = revived
 handlers.PLAYER_UNGHOST = revived
+
+function handlers.UI_ERROR_MESSAGE(_, message)
+    if message == ERR_INV_FULL and swapping() then
+        ns.BagsFull()
+    end
+end
 
 function handlers.PLAYER_MOUNT_DISPLAY_CHANGED()
     local mounted = IsMounted()

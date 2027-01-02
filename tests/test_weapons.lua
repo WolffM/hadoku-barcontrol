@@ -225,6 +225,60 @@ check("the form's weapons go on when combat ends",
     state.equipped[16] == sword and state.equipped[17] == shield)
 state.protectedEquip = false
 
+-- Full bags: a two-hander sends the off hand to a bag, so it cannot go on.
+-- Not tried at all, said once, and the swap stops (the user, 2027-01-01: it
+-- tried again and again).
+local function fill()
+    local n = 0
+    for bag = 0, 4 do
+        for slot = 1, 16 do
+            if not state.bags[bag][slot] then
+                n = n + 1
+                state.bags[bag][slot] = game.item(50000 + n, "Junk " .. n)
+            end
+        end
+    end
+end
+shift(2)
+gear(sword, shield, reaper)
+fill()
+state.fullErrors = 0
+shift(1)
+check("full bags: the two-hander stays in them", state.equipped[16] == sword and state.equipped[17] == shield
+    and bagsHold(reaper))
+check("it is not even tried", state.fullErrors == 0 and state.cursor == nil)
+check("and the swap stops, said once", #state.timers == 0
+    and game.printedMatching("no room in your bags for the off hand: Arcanite Reaper") == 1)
+-- A herb bag's room is no room for a shield.
+gear(sword, shield, reaper)
+fill()
+state.bags[2][16] = nil
+state.bagFamily = { [2] = 32 }
+shift(2)
+shift(1)
+check("a special bag's slot does not count", state.equipped[16] == sword and state.fullErrors == 0)
+state.bagFamily = nil
+-- The game's own refusal, where the count was wrong: the swap stops at once.
+gear(sword, shield, reaper)
+fill()
+state.bags[2][16] = nil
+state.bagFamily = { [2] = 0 }
+local free = C_Container.GetContainerNumFreeSlots
+C_Container.GetContainerNumFreeSlots = function(bag) return 1, 0 end
+state.bags[2][16] = game.item(59999, "Junk last")
+shift(2)
+state.fullErrors = 0
+shift(1)
+C_Container.GetContainerNumFreeSlots = free
+check("the game's refusal stops the swap after one try", state.fullErrors == 1 and #state.timers == 0
+    and game.printedMatching("your bags are full") == 1)
+state.bagFamily = nil
+-- Room again: the next change of form puts it on.
+state.bags[4][16] = nil
+shift(2)
+shift(1)
+check("with room the two-hander goes on", state.equipped[16] == reaper and state.equipped[17] == nil)
+
 -- The commands.
 slash("weapons 2 off")
 check("off clears a form's weapons", BarControlDB.weapons[2] == nil)

@@ -107,6 +107,13 @@ return function(root)
     function ClearCursor() state.cursor = nil end
     C_Container = {
         GetContainerNumSlots = function() return 16 end,
+        GetContainerNumFreeSlots = function(bag)
+            local free = 0
+            for slot = 1, 16 do
+                if not state.bags[bag][slot] then free = free + 1 end
+            end
+            return free, state.bagFamily and state.bagFamily[bag] or 0
+        end,
         GetContainerItemInfo = function(bag, slot)
             local link = state.bags[bag][slot]
             return link and { hyperlink = link, itemID = idOf(link), isLocked = state.locked[link] == true }
@@ -116,6 +123,12 @@ return function(root)
             if link and not state.locked[link] then
                 state.cursor = { link = link, bag = bag, slot = slot }
             end
+        end,
+    }
+    ERR_INV_FULL = "Inventory is full."
+    C_Item = {
+        GetItemInfoInstant = function(link)
+            return idOf(link), "Weapon", "Sword", state.twoHanded[link] and "INVTYPE_2HWEAPON" or "INVTYPE_WEAPON"
         end,
     }
     C_PaperDollInfo = { CursorCanGoInSlot = function(slot) return slot == 16 or slot == 17 end }
@@ -137,6 +150,13 @@ return function(root)
         if state.refuseEquip or (state.protectedEquip and state.combat) then
             state.blocked = (state.blocked or 0) + 1
             game.fire("ADDON_ACTION_BLOCKED", "BarControl", "PickupInventoryItem()")
+            return
+        end
+        -- A two-hander sends the off hand to a bag: with none free, the game
+        -- refuses and says so.
+        if slot == 16 and state.twoHanded[held.link] and state.equipped[17] and not freeBagSlot() then
+            state.fullErrors = (state.fullErrors or 0) + 1
+            game.fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL)
             return
         end
         local old = state.equipped[slot]

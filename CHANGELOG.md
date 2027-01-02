@@ -14,6 +14,9 @@ What changed for players, newest first. The full guide is at
 - A form's weapons are checked after each swap and tried again until they are
   on, one hand at a time, and wait while you cast: mounting from cat form puts
   your caster weapons on once you are mounted.
+- With your bags full, a two-hander is not put on over a one-hander and an off
+  hand (the off hand would have nowhere to go): Bar Control says so once instead
+  of trying again and again.
 - Nothing is swapped while you are dead; the form's weapons go on once you are
   alive.
 - Nothing is swapped in a fight: a weapon swap in combat starts the global

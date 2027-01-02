@@ -72,6 +72,11 @@ This file is what an agent needs that those do not say.
   while dead (`UnitIsDeadOrGhost`): each retry drew "You can't do that when you're
   dead"; `PLAYER_ALIVE` and `PLAYER_UNGHOST` start the swap again. Only main and off
   hand are saved, never ranged (a bow kept with a form would undo an upgrade).
+  A two-hander over both hands needs a free slot of a general bag
+  (`GetContainerNumFreeSlots`, family 0) for the off hand: without one it is not
+  tried ("full"), and the game's `ERR_INV_FULL` within a second of a try stops the
+  swap too (`fullTurn`). The user, 2027-01-01, saw it retried without end. Unseen
+  in the game: the item's `INVTYPE_2HWEAPON` from `C_Item.GetItemInfoInstant`.
 - **Nothing swaps in combat, by design.** An addon's own pickup is refused then, even
   for weapons (ItemRack 4.60's `ItemRackEquip.lua`; BugSack caught the
   `ADDON_ACTION_BLOCKED` on 2026-12-30), so the swap is held to `PLAYER_REGEN_ENABLED`
