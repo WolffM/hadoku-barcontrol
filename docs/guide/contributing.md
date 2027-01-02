@@ -29,6 +29,7 @@ lists them.
 | `tests/game.lua`            | A stand-in for the game's API, and a loader that runs the addon's files as the game does    |
 | `tests/test_rules.lua`      | Which page each event leaves the bar on, and what the chat commands refuse                  |
 | `tests/test_settings.lua`   | What each dropdown and weapons button shows and sets                                        |
+| `tests/test_presses.lua`    | The stance keys and form macros that page the bar in combat                                  |
 | `tests/test_cleanup.lua`    | The one-time cleanup of the old swap lines and made macros, on the user's own macros         |
 | `tests/test_weapons.lua`    | What a form's weapons swap takes from where, when it waits, and what it refuses              |
 | `tools/install.sh`          | Copies the addon into the game                                                              |

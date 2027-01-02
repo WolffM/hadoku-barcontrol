@@ -23,7 +23,11 @@ What changed for players, newest first. The full guide is at
   draw your weapons yourself too. Untick **Mute the weapon draw sound** in the
   settings, or type `/bc drawsound on`, to have it back.
 - `/bc` in combat opens the settings page when the fight ends.
-- A page rule that fires in a fight waits for its end without asking the game
+- Changing form in a fight changes the page too. The game will not let an addon
+  do it then, but your own press may: the stance bar's keys press Bar Control's
+  buttons, and each bar button holding a form's spell gets a macro (`~Cat Form`)
+  that changes the page and casts the form.
+- Other page rules that fire in a fight wait for its end without asking the game
   first, so error catchers such as BugSack no longer report a blocked action.
 - The rows under **One form in particular** show each form's page and weapons
   side by side.

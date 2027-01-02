@@ -10,6 +10,9 @@ features:
   - name: A page for one form
     summary: 'Give a single form its own page, such as page 2 for cat form. It wins over the rule for any form.'
     anchor: a-page-for-one-form
+  - name: Paging in combat
+    summary: 'The game will not let an addon change the page in a fight, but your own press may, so the stance keys and the form spells on your bars change the page as they cast the form.'
+    anchor: in-combat
   - name: Weapons for a form
     summary: 'Save the weapons you have on for a form, such as sword and shield for Defensive Stance, and entering the form out of combat puts them on.'
     anchor: weapons-for-a-form
@@ -20,7 +23,7 @@ features:
     summary: 'Every rule can also be listed, set and cleared from chat.'
     anchor: chat-commands
 trivia:
-  - 'The addon does not know whether the game lets it change the page in combat. It tries, and listens for the game refusing (`719e2a3`).'
+  - 'The first version did not know whether the game let it change the page in combat, so it tried and listened for the game refusing (`719e2a3`). The game does refuse, so now a form change pages the bar through your own key press.'
   - 'The game sends "your form changed" every few seconds while nothing has changed, so every rule compares against what it last saw (`719e2a3`).'
   - 'The tests build Lua 5.1.5 from source against a pinned checksum, because that is the Lua the game runs (`719e2a3`).'
   - 'Swapping weapons in combat, through the stance keys and macros, was built and then taken out: in this game a weapon swap in combat starts the global cooldown, so the spell after it was refused (`ed2cd1b`).'

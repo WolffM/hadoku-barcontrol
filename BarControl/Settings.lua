@@ -89,6 +89,7 @@ local function formRow(index)
             return ns.db.forms[index]
         end, function(page)
             ns.db.forms[index] = page
+            ns.PagesChanged()
         end, FORM_DROPDOWN_X, FORM_DROPDOWN_WIDTH)
         row:SetSize(CLEAR_X + CLEAR_WIDTH, ROW_HEIGHT)
         row.weapons = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -164,6 +165,7 @@ function ns.RegisterSettings()
             return ns.db.rules[key]
         end, function(page)
             ns.db.rules[key] = page
+            ns.PagesChanged()
         end)
         row.label:SetText(trigger.text:sub(1, 1):upper() .. trigger.text:sub(2))
         placeRow(row, y)

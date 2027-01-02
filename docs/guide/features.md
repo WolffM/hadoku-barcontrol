@@ -35,11 +35,26 @@ other bars, and it never moves, hides or resizes a bar. It does not change what
 is on a page. It has no rule for a target, a talent or a zone. The one thing it
 does besides the page is a form's weapons, below.
 
-### In combat
+## In combat
 
-The game refuses an addon's change of page during combat, so a rule that fires
-in the middle of a fight is held and applied when the fight ends. The `combat` rule
-is not affected: it fires as the fight starts, before the game locks anything.
+The game refuses an addon's change of page during combat, but allows one made by
+a key you press. So a change of form pages the bar in a fight through your own
+press:
+
+- **Stance bar keys.** While any form has a page, the stance bar's keys press
+  Bar Control's own buttons, which change the page and then cast the form.
+  Pressing the form you are in leaves it, so that press goes to the page for no
+  form.
+- **Form spells on your bars.** Each bar button holding a form's spell gets a
+  macro named `~` and the form (`~Cat Form`) that does the same, with the form's
+  icon and tooltip. It is made the first time Bar Control sees the spell on a
+  button, in each spec as you use it, and follows your pages when you change
+  them. With no page for a form, its macro only casts the form.
+
+Clicking the stance bar with the mouse still casts the form without paging.
+Other rules that fire in the middle of a fight (mounting, stealth) are held and
+applied when the fight ends. The `combat` rule is not affected: it fires as the
+fight starts, before the game locks anything.
 
 ## A page for one form
 
@@ -96,7 +111,7 @@ you saved (with its enchant) goes on.
   no-form weapons on in the middle of the shift. Waiting, it swaps only for the
   form you are in once the shift is over.
 
-### In combat
+## In combat
 
 Bar Control never swaps in a fight. The game refuses an addon's swap then, and in
 this game a weapon swap in combat starts the global cooldown, so the spell you

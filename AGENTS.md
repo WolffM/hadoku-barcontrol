@@ -33,6 +33,21 @@ This file is what an agent needs that those do not say.
   the refusal, which BugSack sounded as an error each session: a form pressed in a
   fight fires `UPDATE_SHAPESHIFT_FORM` inside the click. Now `InCombatLockdown()`
   holds the page until `PLAYER_REGEN_ENABLED`.
+- **In combat the page changes only by the player's press** (the user, 2027-01-01:
+  "if i'm in combat, it should still change the action bar"). `/changeactionbar` is
+  a secure command (`SlashCommands.lua`, `C_ActionBar.SetActionBarPage`), so the
+  stance bar's keys are overridden (`SetOverrideBindingClick`, bound again only on a
+  change) to `SecureActionButtonTemplate` buttons of type `macro`, and each bar
+  button of the spec in use holding a form's spell takes a character macro named
+  `~` and the spell (`setButtons`). Each is `/changeactionbar` with `[form:n]` read
+  before the cast, then `/cast` the form: no weapon swap, so no GCD. The macros
+  are found by name and never deleted (a deleted macro empties the other spec's
+  buttons); with no page they only cast. They are made 3 s after login, as the
+  character's macros load after the account's, and not on `UPDATE_MACROS`, which
+  their own edits fire. Unseen in the game: that `/changeactionbar` runs in combat
+  from a macro here, that `CreateMacro` sorts by name (the indexes are read again),
+  and that a form's bonus bar shows, as `ActionBarController.lua` says it does only
+  on page 1.
 - **Never touch the bar's secure state.** Paging the main bar through its state
   driver or attributes from addon code taints it, and a tainted bar stops
   working in combat for the rest of the session.

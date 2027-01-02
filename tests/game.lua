@@ -26,7 +26,9 @@ return function(root)
         edits = 0,          -- EditMacro calls
         class = "DRUID",
         spellbook = {},     -- [name] = true: a spell C_Spell.PickupSpell finds
-        actions = {},       -- [slot] = { kind, id }
+        actions = {},       -- [slot] = { kind, id }: a spell's id is its id or name
+        bindings = {},      -- [command] = { key, ... }
+        overrides = {},     -- [key] = button name: Bar Control's override bindings
     }
     local eventFrame
     local frames = {}
@@ -65,6 +67,7 @@ return function(root)
     -- state.formNames[index] names a form; otherwise "Form1001" and so on.
     C_Spell = {
         GetSpellName = function(id)
+            if type(id) == "string" then return id end
             local index = id - 1000
             for i, spell in ipairs(state.formSpells or {}) do
                 if spell == id then index = i end
@@ -203,7 +206,63 @@ return function(root)
         if state.combat then error("PlaceAction in combat") end
         local held = state.cursor
         state.cursor = state.actions[slot] and { action = state.actions[slot] } or nil
-        state.actions[slot] = held and held.spell and { "spell", held.spell } or nil
+        state.actions[slot] = held and (held.spell and { "spell", held.spell }
+            or held.macro and { "macro", held.macro }) or nil
+        state.placed = (state.placed or 0) + 1
+    end
+    function PickupMacro(index) state.cursor = { macro = index } end
+    function GetCursorInfo()
+        local held = state.cursor
+        if held then return held.link and "item" or held.spell and "spell" or held.macro and "macro" or "action" end
+    end
+    -- Character macros are kept in order of name, as the game lists them: one
+    -- made moves those after it, and the buttons holding them follow.
+    function CreateMacro(name, icon, body, perCharacter)
+        if state.combat then error("CreateMacro in combat") end
+        assert(perCharacter, "only character macros are made")
+        assert(#name <= 16, "macro names hold 16 characters")
+        local account = #state.macros - state.characterMacros
+        local position = #state.macros + 1
+        for i = account + 1, #state.macros do
+            if state.macros[i].name > name then position = i break end
+        end
+        table.insert(state.macros, position, { name = name, body = body, icon = icon })
+        state.characterMacros = state.characterMacros + 1
+        local index = 120 + position - account
+        for _, action in pairs(state.actions) do
+            if action[1] == "macro" and action[2] >= index then action[2] = action[2] + 1 end
+        end
+        state.made = (state.made or 0) + 1
+        game.fire("UPDATE_MACROS")
+        return index
+    end
+    function game.body(name)
+        for _, macro in ipairs(state.macros) do
+            if macro.name == name then return macro.body end
+        end
+    end
+    function game.macroIndex(name)
+        local account = #state.macros - state.characterMacros
+        for i = account + 1, #state.macros do
+            if state.macros[i].name == name then return 120 + i - account end
+        end
+    end
+    function GetBindingKey(command)
+        return unpack(state.bindings[command] or {})
+    end
+    function SetOverrideBindingClick(_, _, key, button)
+        if state.combat then error("SetOverrideBindingClick in combat") end
+        state.overrides[key] = button
+    end
+    function ClearOverrideBindings()
+        if state.combat then error("ClearOverrideBindings in combat") end
+        state.clears = (state.clears or 0) + 1
+        state.overrides = {}
+    end
+    -- What the key's button would run.
+    function game.keyMacro(key)
+        local button = state.overrides[key] and _G[state.overrides[key]]
+        return button and button.attributes.type == "macro" and button.attributes.macrotext
     end
 
     -- state.muted[file] = true while muted.
@@ -228,7 +287,8 @@ return function(root)
     -- Any method a widget is asked for exists and does nothing, except the few
     -- the tests read back.
     local function widget(kind, template)
-        local w = { kind = kind, template = template, scripts = {}, shown = true }
+        local w = { kind = kind, template = template, scripts = {}, shown = true, attributes = {} }
+        function w:SetAttribute(key, value) self.attributes[key] = value end
         function w:Show() self.shown = true end
         function w:Hide() self.shown = false end
         function w:SetScript(name, fn) self.scripts[name] = fn end
@@ -245,7 +305,7 @@ return function(root)
     end
 
     -- The addon's first frame is the one it listens for events on.
-    function CreateFrame(kind, _, _, template)
+    function CreateFrame(kind, name, _, template)
         if not eventFrame then
             eventFrame = { events = {} }
             function eventFrame:RegisterEvent(event) self.events[event] = true end
@@ -253,6 +313,7 @@ return function(root)
             return eventFrame
         end
         local w = widget(kind, template)
+        if name then _G[name] = w end
         frames[#frames + 1] = w
         return w
     end

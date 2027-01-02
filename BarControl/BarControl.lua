@@ -40,6 +40,7 @@ local swapTurn = 0       -- bumped by each change of form; a retry of an older o
 local missingSaid        -- the turn whose missing weapons were said
 local heldDead           -- swap the weapons once alive again
 local settingsHeld       -- /bc in combat: open the settings page once it ends
+local pressesHeld        -- set the form presses once combat ends
 
 local function say(message)
     print(PREFIX .. message)
@@ -432,6 +433,179 @@ local function cleanOldMacros()
     cleaning = nil
 end
 
+-- Form presses -------------------------------------------------------------------
+
+-- The game refuses an addon's page change in combat, but a press of the
+-- player's may make one (/changeactionbar is a secure command) and costs no
+-- GCD, unlike a weapon swap. The user, 2027-01-01: "if i'm in combat, it should
+-- still change the action bar". So the stance bar's keys press buttons of Bar
+-- Control's, and the bar buttons holding a form's spell hold a macro of Bar
+-- Control's instead: each changes the page, then casts the form.
+local PRESS_PREFIX = "~"   -- a press macro's name: "~" and the form's spell
+local CURSOR_WAIT = 1
+
+local function pageFor(form)
+    return db.forms[form] or db.rules.shapeshift
+end
+
+-- The page line of a press of form index: a form is a toggle, so in it the
+-- press leaves for no form. The condition is read before the cast. nil when
+-- neither way has a page.
+local function pageLine(index)
+    local enter, leave = pageFor(index), pageFor(0)
+    if not enter and not leave then
+        return nil
+    elseif enter == leave then
+        return "/changeactionbar " .. enter
+    elseif not leave then
+        return ("/changeactionbar [noform:%d] %d"):format(index, enter)
+    elseif not enter then
+        return ("/changeactionbar [form:%d] %d"):format(index, leave)
+    end
+    return ("/changeactionbar [form:%d] %d; %d"):format(index, leave, enter)
+end
+ns.PageLine = pageLine
+
+local function pressText(index)
+    local line = pageLine(index)
+    return (line and (line .. "\n") or "") .. "/cast " .. formName(index)
+end
+
+local keyOwner, keysSignature
+local keysBound = {}     -- [form] = the keys last bound to its button
+local formButtons = {}
+
+-- The stance bar's keys press Bar Control's buttons while any form has a page.
+local function setKeys()
+    local plan, parts = {}, {}
+    for index = 1, GetNumShapeshiftForms() do
+        if pageLine(index) then
+            local keys = { GetBindingKey("SHAPESHIFTBUTTON" .. index) }
+            -- A key Bar Control holds may read as unbound: keep the last.
+            if #keys == 0 and keysBound[index] then
+                keys = keysBound[index]
+            end
+            local text = pressText(index)
+            plan[index] = { keys = keys, text = text }
+            parts[#parts + 1] = index .. "|" .. table.concat(keys, ",") .. "|" .. text
+        end
+    end
+    -- Bound again only on a change: rebinding while a form key was held sent
+    -- its key-up to the new binding and cast the form twice ("That ability
+    -- isn't ready yet", the user, 2026-12-29).
+    local signature = table.concat(parts, "\n")
+    if signature == keysSignature then
+        return
+    end
+    keysSignature = signature
+    keyOwner = keyOwner or CreateFrame("Frame")
+    ClearOverrideBindings(keyOwner)
+    keysBound = {}
+    for index, form in pairs(plan) do
+        local button = formButtons[index]
+        if not button then
+            button = CreateFrame("Button", "BarControlForm" .. index, UIParent, "SecureActionButtonTemplate")
+            -- The button acts on one of down or up, as ActionButtonUseKeyDown
+            -- says (SecureActionButton_OnClick): a press is not run twice.
+            button:RegisterForClicks("AnyUp", "AnyDown")
+            button:SetAttribute("type", "macro")
+            formButtons[index] = button
+        end
+        button:SetAttribute("macrotext", form.text)
+        keysBound[index] = form.keys
+        for _, key in ipairs(form.keys) do
+            SetOverrideBindingClick(keyOwner, false, key, "BarControlForm" .. index, "LeftButton")
+        end
+    end
+end
+
+local function pressName(spell)
+    return (PRESS_PREFIX .. spell):sub(1, MACRO_NAME_CHARS)
+end
+
+-- Bar Control's press macros: [name] = index, the first of a name.
+local function pressMacros()
+    local found = {}
+    local indexes = macroIndexes()
+    for position = #indexes, 1, -1 do
+        local index = indexes[position]
+        local name = index >= FIRST_CHARACTER_MACRO and GetMacroInfo(index)
+        if name and name:sub(1, #PRESS_PREFIX) == PRESS_PREFIX then
+            found[name] = index
+        end
+    end
+    return found
+end
+
+-- Each bar button of this spec holding a form's spell takes its press macro,
+-- made if need be; a macro's text follows the pages. A spec's bars change only
+-- while it is the one in use, so this runs again on a change of spec. A form
+-- without a page keeps its macro, casting only.
+local function setButtons()
+    local forms = {}  -- [spell name] = form index
+    for index = 1, GetNumShapeshiftForms() do
+        forms[formName(index)] = index
+    end
+    local wanted = {}  -- [form index] = true: a button holds its spell
+    for slot = 1, ACTION_SLOTS do
+        local kind, id = GetActionInfo(slot)
+        if kind == "spell" and forms[C_Spell.GetSpellName(id)] then
+            wanted[forms[C_Spell.GetSpellName(id)]] = true
+        end
+    end
+    local macros = pressMacros()
+    local _, character = GetNumMacros()
+    for spell, index in pairs(forms) do
+        local name = pressName(spell)
+        local body = "#showtooltip " .. spell .. "\n" .. pressText(index)
+        if macros[name] then
+            local _, _, now = GetMacroInfo(macros[name])
+            if now ~= body then
+                EditMacro(macros[name], nil, nil, body)
+            end
+        elseif wanted[index] and pageLine(index) then
+            if character >= Constants.MacroConsts.MAX_CHARACTER_MACROS then
+                say("no room for a macro of " .. spell .. ": a character holds "
+                    .. Constants.MacroConsts.MAX_CHARACTER_MACROS .. ".")
+            else
+                CreateMacro(name, MADE_ICON, body, true)
+                character = character + 1
+            end
+        end
+    end
+    -- Made macros move the others: their indexes are read again.
+    macros = pressMacros()
+    for slot = 1, ACTION_SLOTS do
+        local kind, id = GetActionInfo(slot)
+        local index = kind == "spell" and forms[C_Spell.GetSpellName(id)]
+        local macro = index and macros[pressName(formName(index))]
+        if macro then
+            PickupMacro(macro)
+            PlaceAction(slot)
+            ClearCursor()
+        end
+    end
+end
+
+-- Both, out of combat, with nothing in the player's hand (it is theirs).
+local function setPresses()
+    if not db then
+        return
+    end
+    if InCombatLockdown() then
+        pressesHeld = true
+        return
+    end
+    pressesHeld = nil
+    setKeys()
+    if GetCursorInfo() then
+        C_Timer.After(CURSOR_WAIT, setPresses)
+        return
+    end
+    setButtons()
+end
+ns.PagesChanged = setPresses
+
 local handlers = {}
 
 function handlers.ADDON_LOADED(name)
@@ -459,6 +633,14 @@ function handlers.PLAYER_ENTERING_WORLD()
     last.mounted = IsMounted()
     last.stealthed = IsStealthed()
     cleanOldMacros()
+    -- The character's macros come after the account's: a moment later, so a
+    -- press macro is not made again.
+    C_Timer.After(3, setPresses)
+end
+
+-- A form learned.
+function handlers.UPDATE_SHAPESHIFT_FORMS()
+    setPresses()
 end
 
 -- Macros may not be loaded yet at login.
@@ -469,6 +651,7 @@ end
 -- The other spec's bars come with it, a moment after.
 function handlers.ACTIVE_TALENT_GROUP_CHANGED()
     C_Timer.After(2, cleanOldMacros)
+    C_Timer.After(2, setPresses)
 end
 
 local function formChanged(form, how)
@@ -538,6 +721,9 @@ function handlers.PLAYER_REGEN_ENABLED()
         swapWeapons()
     end
     cleanOldMacros()
+    if pressesHeld then
+        setPresses()
+    end
     if settingsHeld then
         settingsHeld = nil
         ns.OpenSettings()
@@ -608,6 +794,7 @@ SlashCmdList.BARCONTROL = function(input)
         BarControlDB = defaults()
         db = BarControlDB
         ns.db = db
+        setPresses()
         say("rules reset: shapeshift goes to page 1, everything else off.")
     elseif words[1] == "form" then
         local index = tonumber(words[2])
@@ -617,6 +804,7 @@ SlashCmdList.BARCONTROL = function(input)
             return
         end
         db.forms[index] = page
+        setPresses()
         say("entering " .. formName(index) .. ": "
             .. (page and pageText(page) or "follows shapeshift"))
     elseif words[1] == "weapons" then
@@ -648,6 +836,7 @@ SlashCmdList.BARCONTROL = function(input)
             return
         end
         db.rules[words[1]] = page
+        setPresses()
         say(TRIGGER_BY_KEY[words[1]].text .. ": " .. pageText(page))
     else
         say("unknown rule '" .. words[1] .. "'. /bc lists them.")
